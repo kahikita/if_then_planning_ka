@@ -278,13 +278,13 @@
 
             <!-- AI生成結果プレビュー -->
             <div id="aiResultContainer" class="hidden mt-5 pt-4 border-t border-slate-100 space-y-3">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-700">提案されたステップ</span>
-                    <span id="aiSuggestedTriggerBadge" class="text-[11px] bg-sky-50 text-sky-700 px-2 py-0.5 rounded-md font-medium"></span>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700">提案されたステップ（チェック・編集可）</span>
+                    <span id="aiSuggestedTriggerBadge" class="text-[11px] bg-sky-50 text-sky-700 px-2 py-0.5 rounded-md font-medium truncate max-w-[55%]"></span>
                 </div>
-                <ol id="aiPreviewList" class="space-y-1.5 text-sm bg-slate-50 p-3 rounded-2xl border border-slate-200/70">
+                <div id="aiPreviewList" class="space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-200/70 max-h-60 overflow-y-auto">
                     <!-- JSで描画 -->
-                </ol>
+                </div>
                 <div class="grid grid-cols-2 gap-2 pt-1">
                     <button onclick="applyAiSteps('current')" class="py-2.5 px-3 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
                         今のリストに追加
@@ -494,6 +494,12 @@ function doPost(e) {
                     setTimeout(() => showToast("日付が変わったためチェックを自動リセットしました"), 400);
                 } else if (!parsed.lastResetDate) {
                     parsed.lastResetDate = today;
+                }
+                if (typeof parsed.apiKey === "string") {
+                    parsed.apiKey = parsed.apiKey.trim();
+                }
+                if (typeof parsed.gasUrl === "string") {
+                    parsed.gasUrl = parsed.gasUrl.trim();
                 }
                 return parsed;
             } catch (e) {
@@ -1201,8 +1207,8 @@ function doPost(e) {
 
         // 設定モーダル
         function openSettingsModal() {
-            document.getElementById("gasUrlInput").value = appState.gasUrl || "";
-            document.getElementById("apiKeyInput").value = appState.apiKey || "";
+            document.getElementById("gasUrlInput").value = (appState.gasUrl || "").trim();
+            document.getElementById("apiKeyInput").value = (appState.apiKey || "").trim();
             document.getElementById("gasCodeBlock").textContent = GAS_SCRIPT_TEMPLATE;
             setSyncStatus(currentSyncStatus);
             drawAppIcon();
@@ -1258,6 +1264,39 @@ function doPost(e) {
             setTimeout(() => document.getElementById("aiPromptInput").focus(), 50);
         }
 
+        // AI提案ステップの描画（チェックボックス＆テキスト編集欄付き）
+        function renderAiPreviewList() {
+            const previewList = document.getElementById("aiPreviewList");
+            if (!lastAiSuggestion || !Array.isArray(lastAiSuggestion.stepItems)) return;
+
+            previewList.innerHTML = lastAiSuggestion.stepItems.map((item, idx) => `
+                <div class="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200/80 shadow-2xs">
+                    <input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleAiStepSelect(${idx}, this.checked)" class="w-4 h-4 rounded accent-indigo-600 shrink-0 cursor-pointer">
+                    <span class="text-xs font-bold text-indigo-600 shrink-0">${idx + 1}.</span>
+                    <input type="text" value="${escapeHtml(item.text)}" oninput="updateAiStepText(${idx}, this.value)" class="flex-1 min-w-0 text-xs sm:text-sm text-slate-800 bg-transparent border-b border-transparent focus:border-indigo-400 focus:outline-none py-0.5">
+                </div>
+            `).join("");
+        }
+
+        function toggleAiStepSelect(idx, checked) {
+            if (lastAiSuggestion && lastAiSuggestion.stepItems[idx]) {
+                lastAiSuggestion.stepItems[idx].selected = checked;
+            }
+        }
+
+        function updateAiStepText(idx, value) {
+            if (lastAiSuggestion && lastAiSuggestion.stepItems[idx]) {
+                lastAiSuggestion.stepItems[idx].text = value;
+            }
+        }
+
+        // JSONレスポンスを安全にパース（コードブロック記号除去対応）
+        function safeParseAiJson(rawText) {
+            let cleaned = String(rawText || "").trim();
+            cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+            return JSON.parse(cleaned);
+        }
+
         async function generateAiSteps() {
             const promptText = document.getElementById("aiPromptInput").value.trim();
             const errorBox = document.getElementById("aiErrorBox");
@@ -1265,15 +1304,24 @@ function doPost(e) {
             const btn = document.getElementById("aiGenerateBtn");
 
             errorBox.classList.add("hidden");
+            resultBox.classList.add("hidden");
+
             if (!promptText) {
-                errorBox.textContent = "テーマや習慣名を入力してください（例：寝る前のリラックス習慣）。";
+                errorBox.textContent = "テーマや習慣名を入力してください（例：寝る前の習慣）。";
                 errorBox.classList.remove("hidden");
                 return;
             }
 
-            const activeKey = appState.apiKey || ENV_API_KEY;
+            const activeKey = String(appState.apiKey || ENV_API_KEY || "").trim();
             if (!activeKey) {
-                errorBox.innerHTML = `APIキーが未設定です。右上の歯車アイコン（設定）からGemini APIキーを入力してください。`;
+                errorBox.innerHTML = `
+                    <div class="space-y-2">
+                        <p>APIキーが未設定です。右上の歯車アイコンからGemini APIキーを設定してください。</p>
+                        <button type="button" onclick="closeModal('aiModal'); openSettingsModal();" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">
+                            設定画面を開いてAPIキーを入力する
+                        </button>
+                    </div>
+                `;
                 errorBox.classList.remove("hidden");
                 return;
             }
@@ -1281,56 +1329,92 @@ function doPost(e) {
             btn.disabled = true;
             btn.innerHTML = `<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>AIがステップを考え中...</span>`;
 
-            try {
-                const systemPrompt = `あなたは行動科学とIf-Thenプランニングの専門家です。
+            const candidateModels = [
+                "gemini-3.5-flash-lite",
+                "gemini-2.5-flash",
+                "gemini-2.5-flash-lite"
+            ];
+
+            const systemPrompt = `あなたは行動科学とIf-Thenプランニングの専門家です。
 ユーザーが入力した習慣や目標を、すぐに行動に移せる具体的で小さな連続ステップ（4〜6個）に分解してください。
-必ず以下のJSON形式のみで出力してください（マークダウン記法は不要）。
-{
-  "listName": "適切なリスト名（短く簡潔に）",
-  "initialTrigger": "最初のきっかけ（例：夜22時になったら、帰宅したら）",
-  "steps": ["ステップ1の行動", "ステップ2の行動", "ステップ3の行動", "ステップ4の行動"]
-}`;
+必ずJSON配列のみ（例: ["ステップ1の行動", "ステップ2の行動", "ステップ3の行動", "ステップ4の行動"]）を返してください。マークダウンや説明文は一切含めないでください。`;
 
-                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(activeKey)}`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        contents: [{
-                            parts: [{ text: `${systemPrompt}\n\nユーザーの入力: ${promptText}` }]
-                        }],
-                        generationConfig: {
-                            responseMimeType: "application/json"
-                        }
-                    })
-                });
+            try {
+                let rawText = "";
+                let lastErrorMessage = "";
 
-                if (!response.ok) {
-                    throw new Error(`APIエラー (${response.status})`);
+                for (let i = 0; i < candidateModels.length; i++) {
+                    const model = candidateModels[i];
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(activeKey)}`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            contents: [{
+                                parts: [{ text: `${systemPrompt}\n\nユーザーのテーマ: ${promptText}` }]
+                            }],
+                            generationConfig: {
+                                responseMimeType: "application/json"
+                            }
+                        })
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                        lastErrorMessage = "";
+                        break;
+                    }
+
+                    // HTTPエラー詳細を抽出
+                    let apiErrDetail = "";
+                    try {
+                        const errJson = await response.json();
+                        apiErrDetail = errJson?.error?.message || JSON.stringify(errJson);
+                    } catch (_) {
+                        apiErrDetail = await response.text().catch(() => response.statusText);
+                    }
+                    lastErrorMessage = `エラー (${response.status}): ${apiErrDetail || response.statusText}`;
+
+                    // 404（モデル未検出）の場合のみ次のモデルへ自動フォールバック
+                    if (response.status === 404 && i < candidateModels.length - 1) {
+                        continue;
+                    } else {
+                        throw new Error(lastErrorMessage);
+                    }
                 }
 
-                const data = await response.json();
-                const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-                const parsed = JSON.parse(rawText);
-
-                if (!Array.isArray(parsed.steps) || parsed.steps.length === 0) {
-                    throw new Error("ステップの生成形式が不正でした。");
+                if (lastErrorMessage) {
+                    throw new Error(lastErrorMessage);
                 }
 
-                lastAiSuggestion = parsed;
+                const parsed = safeParseAiJson(rawText);
+                let stepsArray = [];
+                if (Array.isArray(parsed)) {
+                    stepsArray = parsed.map(s => typeof s === "string" ? s : (s?.text || s?.step || "")).filter(Boolean);
+                } else if (parsed && Array.isArray(parsed.steps)) {
+                    stepsArray = parsed.steps.map(s => typeof s === "string" ? s : (s?.text || s?.step || "")).filter(Boolean);
+                }
 
-                document.getElementById("aiSuggestedTriggerBadge").textContent = `IF: ${parsed.initialTrigger || "スタートしたら"}`;
-                const previewList = document.getElementById("aiPreviewList");
-                previewList.innerHTML = parsed.steps.map((step, idx) => `
-                    <li class="flex items-start gap-2 text-slate-700">
-                        <span class="font-bold text-indigo-600 shrink-0">${idx + 1}.</span>
-                        <span>${escapeHtml(step)}</span>
-                    </li>
-                `).join("");
+                if (stepsArray.length === 0) {
+                    throw new Error("エラー (解析失敗): AIから有効なステップ配列が返されませんでした。");
+                }
 
+                lastAiSuggestion = {
+                    listName: promptText.slice(0, 24),
+                    initialTrigger: `${promptText}の時間になったら`,
+                    stepItems: stepsArray.map(text => ({
+                        text: String(text).trim(),
+                        selected: true
+                    }))
+                };
+
+                document.getElementById("aiSuggestedTriggerBadge").textContent = `IF: ${lastAiSuggestion.initialTrigger}`;
+                renderAiPreviewList();
                 resultBox.classList.remove("hidden");
             } catch (err) {
-                console.error(err);
-                errorBox.textContent = "ステップの生成に失敗しました。APIキーや通信環境を確認してもう一度お試しください。";
+                console.error("AI Step Generation Error:", err);
+                const msg = err?.message || "不明な通信エラーが発生しました。";
+                errorBox.textContent = msg;
                 errorBox.classList.remove("hidden");
             } finally {
                 btn.disabled = false;
@@ -1339,10 +1423,19 @@ function doPost(e) {
         }
 
         function applyAiSteps(target) {
-            if (!lastAiSuggestion) return;
+            if (!lastAiSuggestion || !Array.isArray(lastAiSuggestion.stepItems)) return;
 
-            const newItems = lastAiSuggestion.steps.map((text, idx) => ({
-                id: "item-" + Date.now() + "-" + idx,
+            const chosenSteps = lastAiSuggestion.stepItems
+                .filter(item => item.selected && item.text.trim().length > 0)
+                .map(item => item.text.trim());
+
+            if (chosenSteps.length === 0) {
+                showToast("追加するステップを1つ以上選択してください");
+                return;
+            }
+
+            const newItems = chosenSteps.map((text, idx) => ({
+                id: "item-" + Date.now() + "-" + idx + "-" + Math.random().toString(36).slice(2, 5),
                 text: text,
                 done: false
             }));
