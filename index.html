@@ -409,10 +409,10 @@
 
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" onclick="syncToDrive(true)" class="py-2 px-3 rounded-xl bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition">
-                        Driveへ今すぐ保存
+                        今すぐ同期
                     </button>
                     <button type="button" onclick="loadFromDrive()" class="py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition">
-                        Driveから復元
+                        ドライブから復元
                     </button>
                 </div>
 
@@ -616,13 +616,13 @@ function doPost(e) {
                     break;
                 case "syncing":
                     dot.className = "w-2 h-2 rounded-full bg-sky-500 animate-ping";
-                    text.textContent = "Drive同期中...";
-                    if (modalBadge) modalBadge.textContent = "Drive同期中...";
+                    text.textContent = "同期中...";
+                    if (modalBadge) modalBadge.textContent = "同期中...";
                     break;
                 case "saved":
                     dot.className = "w-2 h-2 rounded-full bg-emerald-500";
-                    text.textContent = "Drive保存済";
-                    if (modalBadge) modalBadge.textContent = "Drive保存済";
+                    text.textContent = "同期済み";
+                    if (modalBadge) modalBadge.textContent = "同期済み";
                     break;
                 case "error":
                     dot.className = "w-2 h-2 rounded-full bg-rose-500";
@@ -797,13 +797,13 @@ function doPost(e) {
         }
 
         // 細分化グループを元の1項目に戻す処理
-        function revertSubdivisionGroup(groupId) {
+        function revertAiGroup(groupId) {
             if (!groupId) return;
             const list = getActiveList();
-            const firstIdx = list.items.findIndex(i => i.subdivisionGroupId === groupId);
+            const firstIdx = list.items.findIndex(i => i.aiGroupId === groupId);
             if (firstIdx === -1) return;
 
-            const groupItems = list.items.filter(i => i.subdivisionGroupId === groupId);
+            const groupItems = list.items.filter(i => i.aiGroupId === groupId);
             const originalText = groupItems[0].originalText;
             if (!originalText) return;
 
@@ -816,11 +816,11 @@ function doPost(e) {
                 done: allDone
             };
 
-            // 最初の出現位置に元の項目を戻し、同じ groupId を持つ項目をすべて取り除く
+            // 最初の出現位置に元の項目を戻し、同じ aiGroupId を持つ項目をすべて取り除く
             const newItems = [];
             let inserted = false;
             for (const item of list.items) {
-                if (item.subdivisionGroupId === groupId) {
+                if (item.aiGroupId === groupId) {
                     if (!inserted) {
                         newItems.push(restoredItem);
                         inserted = true;
@@ -957,8 +957,8 @@ function doPost(e) {
                 return card;
             }
 
-            // 単一項目としてAI書き換えされた場合（連続グループヘッダーを持たない場合）にカード内にも「細分化をもとに戻す」ボタンを表示
-            const showInlineRevert = Boolean(item.subdivisionGroupId && item.originalText && !isInsideSubdivisionGroup);
+            // 単一項目としてAI書き換えされた場合（連続グループヘッダーを持たない場合）にカード内にも「もとに戻す」ボタンを表示
+            const showInlineRevert = Boolean(item.aiGroupId && item.originalText && !isInsideSubdivisionGroup);
 
             card.innerHTML = `
                 <div class="flex items-center gap-2 sm:gap-3">
@@ -992,9 +992,9 @@ function doPost(e) {
                                 <span class="text-[10px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200/70 truncate max-w-[200px]">
                                     元: ${escapeHtml(item.originalText)}
                                 </span>
-                                <button type="button" onclick="event.stopPropagation(); revertSubdivisionGroup('${item.subdivisionGroupId}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-[11px] font-semibold transition">
+                                <button type="button" onclick="event.stopPropagation(); revertAiGroup('${item.aiGroupId}')" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-[11px] font-semibold transition">
                                     <i data-lucide="undo-2" class="w-3 h-3"></i>
-                                    <span>細分化をもとに戻す</span>
+                                    <span>もとに戻す</span>
                                 </button>
                             </div>
                         ` : ""}
@@ -1072,7 +1072,7 @@ function doPost(e) {
                     const ifTrigger = currentIndex === 0
                         ? (list.initialTrigger || "スタートしたら")
                         : `「${list.items[currentIndex - 1].text}」を終えたら`;
-                    const hasSubdivision = Boolean(currentItem.subdivisionGroupId && currentItem.originalText);
+                    const hasAiRevert = Boolean(currentItem.aiGroupId && currentItem.originalText);
 
                     focusContainer.innerHTML = `
                         <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border-2 border-indigo-500/80 relative overflow-hidden">
@@ -1082,8 +1082,8 @@ function doPost(e) {
                                     STEP ${currentIndex + 1} / ${list.items.length}
                                 </span>
                                 <div class="flex items-center gap-1.5">
-                                    ${hasSubdivision ? `
-                                        <button type="button" onclick="revertSubdivisionGroup('${currentItem.subdivisionGroupId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition">
+                                    ${hasAiRevert ? `
+                                        <button type="button" onclick="revertAiGroup('${currentItem.aiGroupId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition">
                                             <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
                                             <span>細分化をもとに戻す</span>
                                         </button>
@@ -1095,7 +1095,7 @@ function doPost(e) {
                                 </div>
                             </div>
 
-                            ${hasSubdivision ? `
+                            ${hasAiRevert ? `
                                 <div class="mb-3 px-3 py-1.5 rounded-xl bg-sky-50/80 border border-sky-200/70 text-[11px] text-sky-800 flex items-center justify-between gap-2">
                                     <span class="truncate">AI細分化中（元の項目: <strong>${escapeHtml(currentItem.originalText)}</strong>）</span>
                                 </div>
@@ -1133,23 +1133,23 @@ function doPost(e) {
                 }
             }
 
-            // リスト項目の描画（連続する同一 subdivisionGroupId は視覚的にグループ化し、ヘッダーに「細分化をもとに戻す」ボタンを表示）
+            // リスト項目の描画（連続する同一 aiGroupId は水色コンテナでグループ化し、ヘッダーに「細分化をもとに戻す」ボタンを表示）
             let i = 0;
             while (i < list.items.length) {
                 const item = list.items[i];
-                const groupId = item.subdivisionGroupId;
+                const groupId = item.aiGroupId;
 
                 if (groupId && item.originalText) {
-                    // 連続する同じ groupId の範囲を特定
+                    // 連続する同じ aiGroupId の範囲を特定
                     let j = i;
-                    while (j < list.items.length && list.items[j].subdivisionGroupId === groupId) {
+                    while (j < list.items.length && list.items[j].aiGroupId === groupId) {
                         j++;
                     }
                     const groupCount = j - i;
 
                     if (groupCount >= 2) {
                         const groupWrapper = document.createElement("div");
-                        groupWrapper.className = "rounded-2xl bg-sky-50/60 border border-sky-200/80 p-2 sm:p-2.5 space-y-2";
+                        groupWrapper.className = "rounded-2xl bg-sky-50/70 border border-sky-200/90 p-2 sm:p-2.5 space-y-2";
 
                         const groupHeader = document.createElement("div");
                         groupHeader.className = "flex items-center justify-between gap-2 px-1.5 pt-0.5";
@@ -1158,7 +1158,7 @@ function doPost(e) {
                                 <i data-lucide="git-branch" class="w-3.5 h-3.5 text-sky-600 shrink-0"></i>
                                 <span class="truncate">AI細分化: <strong class="font-semibold">${escapeHtml(item.originalText)}</strong></span>
                             </div>
-                            <button type="button" onclick="revertSubdivisionGroup('${groupId}')" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-200/90 text-[11px] font-semibold shadow-2xs transition">
+                            <button type="button" onclick="revertAiGroup('${groupId}')" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-200/90 text-[11px] font-semibold shadow-2xs transition">
                                 <i data-lucide="undo-2" class="w-3 h-3"></i>
                                 <span>細分化をもとに戻す</span>
                             </button>
@@ -1835,13 +1835,13 @@ function doPost(e) {
             });
 
             item.text = newText;
-            item.subdivisionGroupId = groupId;
+            item.aiGroupId = groupId;
             item.originalText = originalText;
 
             saveState(true);
             closeModal("reconsiderModal");
             render();
-            showToast("AI細分化・言い換えを適用しました", () => revertSubdivisionGroup(groupId));
+            showToast("AI細分化・言い換えを適用しました", () => revertAiGroup(groupId));
         }
 
         function applyReconsiderMicroSteps() {
@@ -1876,7 +1876,7 @@ function doPost(e) {
                 id: "item-" + Date.now() + "-" + i + "-" + Math.random().toString(36).slice(2, 5),
                 text: text,
                 done: wasDone,
-                subdivisionGroupId: groupId,
+                aiGroupId: groupId,
                 originalText: originalText
             }));
 
@@ -1884,7 +1884,7 @@ function doPost(e) {
             saveState(true);
             closeModal("reconsiderModal");
             render();
-            showToast("AI細分化を適用しました", () => revertSubdivisionGroup(groupId));
+            showToast("AI細分化を適用しました", () => revertAiGroup(groupId));
         }
 
         // 初期描画＆タブ復帰時の日付変更チェック
