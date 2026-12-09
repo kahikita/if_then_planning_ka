@@ -151,7 +151,7 @@
                         集中モード (If-Then)
                     </button>
                     <button id="modeListBtn" onclick="setViewMode('list')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">
-                        一覧モード (並べ替え)
+                        一覧表示モード
                     </button>
                 </div>
             </div>
@@ -182,10 +182,13 @@
         </form>
     </main>
 
-    <!-- トースト通知 -->
-    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
-        <div id="toastMessage" class="bg-slate-900/95 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg backdrop-blur-sm whitespace-nowrap">
-            通知メッセージ
+    <!-- トースト通知（アンドゥボタン対応） -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 pointer-events-none transition-all duration-200 max-w-[92vw]">
+        <div class="bg-slate-900/95 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg backdrop-blur-sm flex items-center gap-2.5">
+            <span id="toastMessage" class="truncate">通知メッセージ</span>
+            <button id="toastUndoBtn" type="button" onclick="handleToastUndo()" class="hidden shrink-0 px-2.5 py-1 rounded-full bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold transition">
+                もとに戻す
+            </button>
         </div>
     </div>
 
@@ -316,14 +319,14 @@
             <div class="space-y-2.5 mb-4">
                 <label class="block text-xs font-semibold text-slate-600">再考の方向性（タップで選択）</label>
                 <div class="flex flex-wrap gap-1.5" id="reconsiderChips">
-                    <button type="button" onclick="selectReconsiderPreset(this, 'ハードルを極限まで下げる')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 transition">
-                        ハードルを極限まで下げる
+                    <button type="button" onclick="selectReconsiderPreset(this, '2〜3個のマイクロステップに細分化する')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 transition">
+                        2〜3個のマイクロステップに細分化する
+                    </button>
+                    <button type="button" onclick="selectReconsiderPreset(this, 'もっと小さくハードルを下げる')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200/70 transition">
+                        もっと小さくハードルを下げる
                     </button>
                     <button type="button" onclick="selectReconsiderPreset(this, '2分で始められる形にする')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200/70 transition">
                         2分で始められる形にする
-                    </button>
-                    <button type="button" onclick="selectReconsiderPreset(this, '2〜3個のマイクロステップに細分化する')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200/70 transition">
-                        2〜3個のマイクロステップに細分化する
                     </button>
                     <button type="button" onclick="selectReconsiderPreset(this, '具体的な行動に言い換える')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200/70 transition">
                         具体的な行動に言い換える
@@ -345,26 +348,26 @@
 
             <!-- 生成結果 -->
             <div id="reconsiderResultContainer" class="hidden pt-4 border-t border-slate-100 space-y-4">
-                <!-- 3つの言い換え案 -->
-                <div class="space-y-2">
-                    <div class="text-xs font-bold text-slate-700">1つに置き換える案（テキスト編集可）</div>
-                    <div id="reconsiderAlternativesList" class="space-y-2">
-                        <!-- JSで描画 -->
-                    </div>
-                </div>
-
                 <!-- 2〜3個のマイクロステップに細分化案 -->
                 <div class="bg-sky-50/70 rounded-2xl p-3.5 border border-sky-200/80 space-y-2.5">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold text-sky-900">2〜3個の小さなステップに細分化する案</span>
-                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-white text-sky-700 border border-sky-200">分割して置換</span>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-white text-sky-700 border border-sky-200">選択・編集可</span>
                     </div>
                     <div id="reconsiderMicroStepsList" class="space-y-1.5">
                         <!-- JSで描画 -->
                     </div>
-                    <button type="button" onclick="applyReconsiderMicroSteps()" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">
-                        このマイクロステップ群に置き換える
+                    <button type="button" onclick="applyReconsiderMicroSteps()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition shadow-2xs">
+                        選択したマイクロステップに細分化して置き換える
                     </button>
+                </div>
+
+                <!-- 3つの言い換え案 -->
+                <div class="space-y-2">
+                    <div class="text-xs font-bold text-slate-700">1つの項目に置き換える案（テキスト編集可）</div>
+                    <div id="reconsiderAlternativesList" class="space-y-2">
+                        <!-- JSで描画 -->
+                    </div>
                 </div>
             </div>
         </div>
@@ -406,7 +409,7 @@
 
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" onclick="syncToDrive(true)" class="py-2 px-3 rounded-xl bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition">
-                        今すぐDriveに保存
+                        Driveへ今すぐ保存
                     </button>
                     <button type="button" onclick="loadFromDrive()" class="py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition">
                         Driveから復元
@@ -531,10 +534,14 @@ function doPost(e) {
         let editingItemId = null;
         let lastAiSuggestion = null;
         let reconsiderTargetItemId = null;
-        let selectedReconsiderPreset = "ハードルを極限まで下げる";
+        let selectedReconsiderPreset = "2〜3個のマイクロステップに細分化する";
         let lastReconsiderResult = null;
         let syncDebounceTimer = null;
         let currentSyncStatus = appState.gasUrl ? "saved" : "local";
+
+        // アンドゥ履歴スタック＆トーストアンドゥ用状態
+        let undoHistoryStack = [];
+        let pendingToastUndoAction = null;
 
         // ローカル日付文字列 YYYY-MM-DD
         function getTodayString() {
@@ -614,8 +621,8 @@ function doPost(e) {
                     break;
                 case "saved":
                     dot.className = "w-2 h-2 rounded-full bg-emerald-500";
-                    text.textContent = "Drive同期済";
-                    if (modalBadge) modalBadge.textContent = "Drive同期済";
+                    text.textContent = "Drive保存済";
+                    if (modalBadge) modalBadge.textContent = "Drive保存済";
                     break;
                 case "error":
                     dot.className = "w-2 h-2 rounded-full bg-rose-500";
@@ -743,19 +750,91 @@ function doPost(e) {
             return list;
         }
 
-        // トースト通知
+        // トースト通知（アンドゥボタン対応）
         let toastTimer = null;
-        function showToast(msg) {
+        function showToast(msg, undoCallback = null) {
             const toast = document.getElementById("toast");
             const toastMsg = document.getElementById("toastMessage");
+            const undoBtn = document.getElementById("toastUndoBtn");
+
             toastMsg.textContent = msg;
+            pendingToastUndoAction = undoCallback;
+
+            if (undoCallback) {
+                undoBtn.classList.remove("hidden");
+                toast.classList.remove("pointer-events-none");
+                toast.classList.add("pointer-events-auto");
+            } else {
+                undoBtn.classList.add("hidden");
+                toast.classList.remove("pointer-events-auto");
+                toast.classList.add("pointer-events-none");
+            }
+
             toast.classList.remove("opacity-0");
             toast.classList.add("opacity-100");
+
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => {
-                toast.classList.remove("opacity-100");
-                toast.classList.add("opacity-0");
-            }, 2400);
+                hideToast();
+            }, undoCallback ? 6000 : 2500);
+        }
+
+        function hideToast() {
+            const toast = document.getElementById("toast");
+            const undoBtn = document.getElementById("toastUndoBtn");
+            toast.classList.remove("opacity-100", "pointer-events-auto");
+            toast.classList.add("opacity-0", "pointer-events-none");
+            undoBtn.classList.add("hidden");
+            pendingToastUndoAction = null;
+        }
+
+        function handleToastUndo() {
+            if (typeof pendingToastUndoAction === "function") {
+                const fn = pendingToastUndoAction;
+                hideToast();
+                fn();
+            }
+        }
+
+        // 細分化グループを元の1項目に戻す処理
+        function revertSubdivisionGroup(groupId) {
+            if (!groupId) return;
+            const list = getActiveList();
+            const firstIdx = list.items.findIndex(i => i.subdivisionGroupId === groupId);
+            if (firstIdx === -1) return;
+
+            const groupItems = list.items.filter(i => i.subdivisionGroupId === groupId);
+            const originalText = groupItems[0].originalText;
+            if (!originalText) return;
+
+            // グループ内の全項目が完了していた場合のみ完了状態を引き継ぐ
+            const allDone = groupItems.every(i => i.done);
+
+            const restoredItem = {
+                id: "item-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+                text: originalText,
+                done: allDone
+            };
+
+            // 最初の出現位置に元の項目を戻し、同じ groupId を持つ項目をすべて取り除く
+            const newItems = [];
+            let inserted = false;
+            for (const item of list.items) {
+                if (item.subdivisionGroupId === groupId) {
+                    if (!inserted) {
+                        newItems.push(restoredItem);
+                        inserted = true;
+                    }
+                } else {
+                    newItems.push(item);
+                }
+            }
+
+            list.items = newItems;
+            undoHistoryStack = undoHistoryStack.filter(entry => entry.groupId !== groupId);
+            saveState(true);
+            render();
+            showToast(`「${originalText}」にもとに戻しました`);
         }
 
         // HTMLエスケープ
@@ -847,6 +926,110 @@ function doPost(e) {
             }
         }
 
+        // 個別項目カードDOMの生成（一覧モード＆集中モード下部の共通描画）
+        function createItemCardElement(list, item, index, currentIndex, isInsideSubdivisionGroup) {
+            const isCurrentFocus = appState.viewMode === "focus" && index === currentIndex;
+            const isDimmed = appState.viewMode === "focus" && !isCurrentFocus;
+            const ifText = index === 0
+                ? (list.initialTrigger || "スタートしたら")
+                : `「${list.items[index - 1].text}」のあと`;
+
+            const card = document.createElement("div");
+            card.dataset.itemId = item.id;
+            card.dataset.index = index;
+            card.className = `routine-item-card group bg-white rounded-2xl p-3 sm:p-4 border transition-all ${
+                isCurrentFocus
+                    ? "border-indigo-400 ring-2 ring-indigo-500/15 shadow-2xs"
+                    : isInsideSubdivisionGroup
+                        ? "border-sky-200/80 shadow-2xs"
+                        : "border-slate-200/80 shadow-2xs"
+            } ${isDimmed ? "opacity-65 hover:opacity-100" : ""}`;
+
+            if (editingItemId === item.id) {
+                card.innerHTML = `
+                    <form onsubmit="saveItemEdit(event, '${item.id}')" class="flex items-center gap-2">
+                        <input type="text" id="edit-input-${item.id}" value="${escapeHtml(item.text)}" class="flex-1 border border-indigo-400 rounded-xl px-3 py-1.5 text-sm focus:outline-none">
+                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">保存</button>
+                        <button type="button" onclick="cancelItemEdit()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs">取消</button>
+                    </form>
+                `;
+                setTimeout(() => document.getElementById(`edit-input-${item.id}`)?.focus(), 10);
+                return card;
+            }
+
+            // 単一項目としてAI書き換えされた場合（連続グループヘッダーを持たない場合）にカード内にも「細分化をもとに戻す」ボタンを表示
+            const showInlineRevert = Boolean(item.subdivisionGroupId && item.originalText && !isInsideSubdivisionGroup);
+
+            card.innerHTML = `
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <!-- ドラッグハンドル（マウス＆タッチ両対応） -->
+                    <div class="drag-handle p-1.5 -ml-1 rounded-lg text-slate-300 hover:text-slate-600 hover:bg-slate-100 shrink-0 select-none" title="ドラッグして順番を変更">
+                        <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+                    </div>
+
+                    <!-- チェックボックス -->
+                    <button onclick="toggleItemCheck('${item.id}')" aria-label="完了切り替え" class="w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 transition ${
+                        item.done
+                            ? "bg-indigo-600 border-indigo-600 text-white animate-check"
+                            : "border-slate-300 hover:border-indigo-500 bg-white"
+                    }">
+                        ${item.done ? `<i data-lucide="check" class="w-4 h-4"></i>` : ""}
+                    </button>
+
+                    <!-- テキストとIf-Thenヒント -->
+                    <div class="flex-1 min-w-0 cursor-pointer" onclick="toggleItemCheck('${item.id}')">
+                        <div class="text-[11px] text-slate-400 truncate flex items-center gap-1">
+                            <span class="font-bold text-slate-500">${index + 1}.</span>
+                            <span>IF: ${escapeHtml(ifText)}</span>
+                        </div>
+                        <div class="text-sm sm:text-base font-medium mt-0.5 break-words ${
+                            item.done ? "line-through text-slate-400" : "text-slate-800"
+                        }">
+                            ${escapeHtml(item.text)}
+                        </div>
+                        ${showInlineRevert ? `
+                            <div class="mt-1.5 flex items-center gap-2 flex-wrap">
+                                <span class="text-[10px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200/70 truncate max-w-[200px]">
+                                    元: ${escapeHtml(item.originalText)}
+                                </span>
+                                <button type="button" onclick="event.stopPropagation(); revertSubdivisionGroup('${item.subdivisionGroupId}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-[11px] font-semibold transition">
+                                    <i data-lucide="undo-2" class="w-3 h-3"></i>
+                                    <span>細分化をもとに戻す</span>
+                                </button>
+                            </div>
+                        ` : ""}
+                    </div>
+
+                    <!-- AI再考・並べ替え（↑↓）・編集・削除ボタン -->
+                    <div class="flex items-center gap-0.5 shrink-0">
+                        <button onclick="openReconsiderModal('${item.id}')" title="AIでこの項目を再考・細分化" class="p-1.5 rounded-lg text-indigo-500 hover:text-indigo-700 hover:bg-indigo-50 transition">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="moveItem('${item.id}', -1)" ${index === 0 ? "disabled" : ""} title="1つ上へ" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 disabled:pointer-events-none">
+                            <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="moveItem('${item.id}', 1)" ${index === list.items.length - 1 ? "disabled" : ""} title="1つ下へ" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 disabled:pointer-events-none">
+                            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="startItemEdit('${item.id}')" title="編集" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteItem('${item.id}')" title="削除" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            // ドラッグ＆ドロップ（Pointer Events）のバインド
+            const handle = card.querySelector(".drag-handle");
+            if (handle) {
+                handle.addEventListener("pointerdown", (e) => startPointerDrag(e, card, item.id));
+            }
+
+            return card;
+        }
+
         // 集中カード＆リスト項目描画
         function renderItemsAndFocus() {
             const list = getActiveList();
@@ -889,19 +1072,34 @@ function doPost(e) {
                     const ifTrigger = currentIndex === 0
                         ? (list.initialTrigger || "スタートしたら")
                         : `「${list.items[currentIndex - 1].text}」を終えたら`;
+                    const hasSubdivision = Boolean(currentItem.subdivisionGroupId && currentItem.originalText);
 
                     focusContainer.innerHTML = `
                         <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border-2 border-indigo-500/80 relative overflow-hidden">
-                            <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">
                                     <span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
                                     STEP ${currentIndex + 1} / ${list.items.length}
                                 </span>
-                                <button onclick="openReconsiderModal('${currentItem.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
-                                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                                    <span>AIで再考</span>
-                                </button>
+                                <div class="flex items-center gap-1.5">
+                                    ${hasSubdivision ? `
+                                        <button type="button" onclick="revertSubdivisionGroup('${currentItem.subdivisionGroupId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition">
+                                            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                                            <span>細分化をもとに戻す</span>
+                                        </button>
+                                    ` : ""}
+                                    <button type="button" onclick="openReconsiderModal('${currentItem.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                        <span>AIで再考</span>
+                                    </button>
+                                </div>
                             </div>
+
+                            ${hasSubdivision ? `
+                                <div class="mb-3 px-3 py-1.5 rounded-xl bg-sky-50/80 border border-sky-200/70 text-[11px] text-sky-800 flex items-center justify-between gap-2">
+                                    <span class="truncate">AI細分化中（元の項目: <strong>${escapeHtml(currentItem.originalText)}</strong>）</span>
+                                </div>
+                            ` : ""}
 
                             <div class="bg-slate-50 rounded-2xl p-3.5 mb-3 border border-slate-200/70">
                                 <div class="text-[11px] font-bold tracking-wider text-slate-400 uppercase mb-0.5">IF（きっかけ）</div>
@@ -935,94 +1133,54 @@ function doPost(e) {
                 }
             }
 
-            // リスト項目の描画
-            list.items.forEach((item, index) => {
-                const isCurrentFocus = appState.viewMode === "focus" && index === currentIndex;
-                const isDimmed = appState.viewMode === "focus" && !isCurrentFocus;
-                const ifText = index === 0
-                    ? (list.initialTrigger || "スタートしたら")
-                    : `「${list.items[index - 1].text}」のあと`;
+            // リスト項目の描画（連続する同一 subdivisionGroupId は視覚的にグループ化し、ヘッダーに「細分化をもとに戻す」ボタンを表示）
+            let i = 0;
+            while (i < list.items.length) {
+                const item = list.items[i];
+                const groupId = item.subdivisionGroupId;
 
-                const card = document.createElement("div");
-                card.dataset.itemId = item.id;
-                card.dataset.index = index;
-                card.className = `routine-item-card group bg-white rounded-2xl p-3 sm:p-4 border transition-all ${
-                    isCurrentFocus
-                        ? "border-indigo-400 ring-2 ring-indigo-500/15 shadow-2xs"
-                        : "border-slate-200/80 shadow-2xs"
-                } ${isDimmed ? "opacity-65 hover:opacity-100" : ""}`;
+                if (groupId && item.originalText) {
+                    // 連続する同じ groupId の範囲を特定
+                    let j = i;
+                    while (j < list.items.length && list.items[j].subdivisionGroupId === groupId) {
+                        j++;
+                    }
+                    const groupCount = j - i;
 
-                if (editingItemId === item.id) {
-                    card.innerHTML = `
-                        <form onsubmit="saveItemEdit(event, '${item.id}')" class="flex items-center gap-2">
-                            <input type="text" id="edit-input-${item.id}" value="${escapeHtml(item.text)}" class="flex-1 border border-indigo-400 rounded-xl px-3 py-1.5 text-sm focus:outline-none">
-                            <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">保存</button>
-                            <button type="button" onclick="cancelItemEdit()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs">取消</button>
-                        </form>
-                    `;
-                    itemsContainer.appendChild(card);
-                    setTimeout(() => document.getElementById(`edit-input-${item.id}`)?.focus(), 10);
-                    return;
+                    if (groupCount >= 2) {
+                        const groupWrapper = document.createElement("div");
+                        groupWrapper.className = "rounded-2xl bg-sky-50/60 border border-sky-200/80 p-2 sm:p-2.5 space-y-2";
+
+                        const groupHeader = document.createElement("div");
+                        groupHeader.className = "flex items-center justify-between gap-2 px-1.5 pt-0.5";
+                        groupHeader.innerHTML = `
+                            <div class="flex items-center gap-1.5 min-w-0 text-[11px] text-sky-800">
+                                <i data-lucide="git-branch" class="w-3.5 h-3.5 text-sky-600 shrink-0"></i>
+                                <span class="truncate">AI細分化: <strong class="font-semibold">${escapeHtml(item.originalText)}</strong></span>
+                            </div>
+                            <button type="button" onclick="revertSubdivisionGroup('${groupId}')" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-200/90 text-[11px] font-semibold shadow-2xs transition">
+                                <i data-lucide="undo-2" class="w-3 h-3"></i>
+                                <span>細分化をもとに戻す</span>
+                            </button>
+                        `;
+                        groupWrapper.appendChild(groupHeader);
+
+                        for (let k = i; k < j; k++) {
+                            const childCard = createItemCardElement(list, list.items[k], k, currentIndex, true);
+                            groupWrapper.appendChild(childCard);
+                        }
+
+                        itemsContainer.appendChild(groupWrapper);
+                        i = j;
+                        continue;
+                    }
                 }
 
-                card.innerHTML = `
-                    <div class="flex items-center gap-2 sm:gap-3">
-                        <!-- ドラッグハンドル（マウス＆タッチ両対応） -->
-                        <div class="drag-handle p-1.5 -ml-1 rounded-lg text-slate-300 hover:text-slate-600 hover:bg-slate-100 shrink-0 select-none" title="ドラッグして順番を変更">
-                            <i data-lucide="grip-vertical" class="w-4 h-4"></i>
-                        </div>
-
-                        <!-- チェックボックス -->
-                        <button onclick="toggleItemCheck('${item.id}')" aria-label="完了切り替え" class="w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 transition ${
-                            item.done
-                                ? "bg-indigo-600 border-indigo-600 text-white animate-check"
-                                : "border-slate-300 hover:border-indigo-500 bg-white"
-                        }">
-                            ${item.done ? `<i data-lucide="check" class="w-4 h-4"></i>` : ""}
-                        </button>
-
-                        <!-- テキストとIf-Thenヒント -->
-                        <div class="flex-1 min-w-0 cursor-pointer" onclick="toggleItemCheck('${item.id}')">
-                            <div class="text-[11px] text-slate-400 truncate flex items-center gap-1">
-                                <span class="font-bold text-slate-500">${index + 1}.</span>
-                                <span>IF: ${escapeHtml(ifText)}</span>
-                            </div>
-                            <div class="text-sm sm:text-base font-medium mt-0.5 break-words ${
-                                item.done ? "line-through text-slate-400" : "text-slate-800"
-                            }">
-                                ${escapeHtml(item.text)}
-                            </div>
-                        </div>
-
-                        <!-- AI再考・並べ替え（↑↓）・編集・削除ボタン -->
-                        <div class="flex items-center gap-0.5 shrink-0">
-                            <button onclick="openReconsiderModal('${item.id}')" title="AIでこの項目を再考" class="p-1.5 rounded-lg text-indigo-500 hover:text-indigo-700 hover:bg-indigo-50 transition">
-                                <i data-lucide="sparkles" class="w-4 h-4"></i>
-                            </button>
-                            <button onclick="moveItem('${item.id}', -1)" ${index === 0 ? "disabled" : ""} title="1つ上へ" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 disabled:pointer-events-none">
-                                <i data-lucide="chevron-up" class="w-4 h-4"></i>
-                            </button>
-                            <button onclick="moveItem('${item.id}', 1)" ${index === list.items.length - 1 ? "disabled" : ""} title="1つ下へ" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 disabled:pointer-events-none">
-                                <i data-lucide="chevron-down" class="w-4 h-4"></i>
-                            </button>
-                            <button onclick="startItemEdit('${item.id}')" title="編集" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50">
-                                <i data-lucide="pencil" class="w-4 h-4"></i>
-                            </button>
-                            <button onclick="deleteItem('${item.id}')" title="削除" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-                // ドラッグ＆ドロップ（Pointer Events）のバインド
-                const handle = card.querySelector(".drag-handle");
-                if (handle) {
-                    handle.addEventListener("pointerdown", (e) => startPointerDrag(e, card, item.id));
-                }
-
+                // 通常の単一項目（または1項目に書き換えられた項目）
+                const card = createItemCardElement(list, item, i, currentIndex, false);
                 itemsContainer.appendChild(card);
-            });
+                i++;
+            }
         }
 
         // Pointer Events を使った滑らかなドラッグ＆ドロップ並べ替え
@@ -1040,20 +1198,20 @@ function doPost(e) {
                 if (Math.abs(dy) > 4) hasMoved = true;
                 card.style.transform = `translateY(${dy}px) scale(1.02)`;
 
-                const siblings = Array.from(container.querySelectorAll(".routine-item-card"));
+                const allCards = Array.from(container.querySelectorAll(".routine-item-card"));
                 const cardRect = card.getBoundingClientRect();
                 const cardCenterY = cardRect.top + cardRect.height / 2;
 
-                for (const sibling of siblings) {
+                for (const sibling of allCards) {
                     if (sibling === card) continue;
                     const sibRect = sibling.getBoundingClientRect();
                     const sibCenterY = sibRect.top + sibRect.height / 2;
 
                     if (dy > 0 && cardCenterY > sibCenterY && sibling.nextSibling !== card) {
-                        container.insertBefore(card, sibling.nextSibling);
+                        sibling.parentNode.insertBefore(card, sibling.nextSibling);
                         break;
                     } else if (dy < 0 && cardCenterY < sibCenterY && sibling !== card.nextSibling) {
-                        container.insertBefore(card, sibling);
+                        sibling.parentNode.insertBefore(card, sibling);
                         break;
                     }
                 }
@@ -1517,7 +1675,7 @@ function doPost(e) {
             document.getElementById("reconsiderErrorBox").classList.add("hidden");
             document.getElementById("reconsiderResultContainer").classList.add("hidden");
 
-            selectedReconsiderPreset = "ハードルを極限まで下げる";
+            selectedReconsiderPreset = "2〜3個のマイクロステップに細分化する";
             const chips = document.querySelectorAll(".reconsider-chip");
             chips.forEach((chip, idx) => {
                 if (idx === 0) {
@@ -1582,31 +1740,34 @@ function doPost(e) {
 【ユーザーの希望する方向性】: ${selectedReconsiderPreset}${customNote ? `（補足: ${customNote}）` : ""}
 
 以下の2種類を含むJSONオブジェクトのみを返してください（マークダウンや説明文は一切不要）：
-1. "alternatives": この1項目を置き換えるための、より実行しやすく具体的な言い換え案を3つ（文字列の配列）
-2. "microSteps": この1項目をさらに小さな連続行動に分解した2〜3個のマイクロステップ（文字列の配列）
+1. "microSteps": この1項目をさらに小さな連続行動に分解した2〜3個のマイクロステップ（文字列の配列）
+2. "alternatives": この1項目を置き換えるための、より実行しやすく具体的な言い換え案を3つ（文字列の配列）
 
 出力JSONフォーマット例:
 {
-  "alternatives": ["案1", "案2", "案3"],
-  "microSteps": ["マイクロステップ1", "マイクロステップ2"]
+  "microSteps": ["マイクロステップ1", "マイクロステップ2", "マイクロステップ3"],
+  "alternatives": ["案1", "案2", "案3"]
 }`;
 
             try {
                 const rawText = await callGeminiWithFallback(prompt, activeKey);
                 const parsed = safeParseAiJson(rawText);
 
-                const alternatives = Array.isArray(parsed?.alternatives)
-                    ? parsed.alternatives.map(s => String(s).trim()).filter(Boolean).slice(0, 3)
-                    : [];
                 const microSteps = Array.isArray(parsed?.microSteps)
                     ? parsed.microSteps.map(s => String(s).trim()).filter(Boolean).slice(0, 3)
+                    : [];
+                const alternatives = Array.isArray(parsed?.alternatives)
+                    ? parsed.alternatives.map(s => String(s).trim()).filter(Boolean).slice(0, 3)
                     : [];
 
                 if (alternatives.length === 0 && microSteps.length === 0) {
                     throw new Error("エラー (解析失敗): AIから有効な提案が返されませんでした。");
                 }
 
-                lastReconsiderResult = { alternatives, microSteps };
+                lastReconsiderResult = {
+                    microStepItems: microSteps.map(text => ({ text, selected: true })),
+                    alternatives
+                };
                 renderReconsiderResults();
                 resultBox.classList.remove("hidden");
             } catch (err) {
@@ -1622,6 +1783,15 @@ function doPost(e) {
         function renderReconsiderResults() {
             if (!lastReconsiderResult) return;
 
+            const microContainer = document.getElementById("reconsiderMicroStepsList");
+            microContainer.innerHTML = lastReconsiderResult.microStepItems.map((stepObj, idx) => `
+                <div class="flex items-center gap-2 bg-white p-2 rounded-xl border border-sky-200/70">
+                    <input type="checkbox" ${stepObj.selected ? "checked" : ""} onchange="toggleReconsiderMicroSelect(${idx}, this.checked)" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 shrink-0 cursor-pointer">
+                    <span class="text-xs font-bold text-sky-600 shrink-0">${idx + 1}.</span>
+                    <input type="text" id="reconsider-micro-${idx}" value="${escapeHtml(stepObj.text)}" oninput="updateReconsiderMicroText(${idx}, this.value)" class="flex-1 min-w-0 text-xs sm:text-sm text-slate-800 bg-transparent focus:outline-none">
+                </div>
+            `).join("");
+
             const altContainer = document.getElementById("reconsiderAlternativesList");
             altContainer.innerHTML = lastReconsiderResult.alternatives.map((text, idx) => `
                 <div class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
@@ -1631,14 +1801,18 @@ function doPost(e) {
                     </button>
                 </div>
             `).join("");
+        }
 
-            const microContainer = document.getElementById("reconsiderMicroStepsList");
-            microContainer.innerHTML = lastReconsiderResult.microSteps.map((text, idx) => `
-                <div class="flex items-center gap-2 bg-white p-2 rounded-xl border border-sky-200/70">
-                    <span class="text-xs font-bold text-sky-600 shrink-0">${idx + 1}.</span>
-                    <input type="text" id="reconsider-micro-${idx}" value="${escapeHtml(text)}" class="flex-1 min-w-0 text-xs sm:text-sm text-slate-800 bg-transparent focus:outline-none">
-                </div>
-            `).join("");
+        function toggleReconsiderMicroSelect(idx, checked) {
+            if (lastReconsiderResult && lastReconsiderResult.microStepItems[idx]) {
+                lastReconsiderResult.microStepItems[idx].selected = checked;
+            }
+        }
+
+        function updateReconsiderMicroText(idx, value) {
+            if (lastReconsiderResult && lastReconsiderResult.microStepItems[idx]) {
+                lastReconsiderResult.microStepItems[idx].text = value;
+            }
         }
 
         function applyReconsiderAlternative(idx) {
@@ -1650,38 +1824,67 @@ function doPost(e) {
             const item = list.items.find(i => i.id === reconsiderTargetItemId);
             if (!item) return;
 
+            const groupId = "sub-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+            const originalText = item.originalText || item.text;
+
+            undoHistoryStack.push({
+                groupId,
+                listId: list.id,
+                originalText,
+                timestamp: Date.now()
+            });
+
             item.text = newText;
+            item.subdivisionGroupId = groupId;
+            item.originalText = originalText;
+
             saveState(true);
             closeModal("reconsiderModal");
             render();
-            showToast("項目をAIの提案内容に置き換えました");
+            showToast("AI細分化・言い換えを適用しました", () => revertSubdivisionGroup(groupId));
         }
 
         function applyReconsiderMicroSteps() {
-            if (!lastReconsiderResult || !Array.isArray(lastReconsiderResult.microSteps)) return;
+            if (!lastReconsiderResult || !Array.isArray(lastReconsiderResult.microStepItems)) return;
 
-            const updatedMicroSteps = lastReconsiderResult.microSteps
-                .map((_, idx) => document.getElementById(`reconsider-micro-${idx}`)?.value.trim())
-                .filter(Boolean);
+            const updatedMicroSteps = lastReconsiderResult.microStepItems
+                .filter(s => s.selected && s.text.trim() !== "")
+                .map(s => s.text.trim());
 
-            if (updatedMicroSteps.length === 0) return;
+            if (updatedMicroSteps.length === 0) {
+                showToast("置き換えるステップを1つ以上選択してください");
+                return;
+            }
 
             const list = getActiveList();
             const targetIdx = list.items.findIndex(i => i.id === reconsiderTargetItemId);
             if (targetIdx === -1) return;
 
-            const wasDone = list.items[targetIdx].done;
+            const targetItem = list.items[targetIdx];
+            const wasDone = targetItem.done;
+            const groupId = "sub-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+            const originalText = targetItem.originalText || targetItem.text;
+
+            undoHistoryStack.push({
+                groupId,
+                listId: list.id,
+                originalText,
+                timestamp: Date.now()
+            });
+
             const replacementItems = updatedMicroSteps.map((text, i) => ({
                 id: "item-" + Date.now() + "-" + i + "-" + Math.random().toString(36).slice(2, 5),
                 text: text,
-                done: wasDone
+                done: wasDone,
+                subdivisionGroupId: groupId,
+                originalText: originalText
             }));
 
             list.items.splice(targetIdx, 1, ...replacementItems);
             saveState(true);
             closeModal("reconsiderModal");
             render();
-            showToast(`${replacementItems.length}個のマイクロステップに置き換えました`);
+            showToast("AI細分化を適用しました", () => revertSubdivisionGroup(groupId));
         }
 
         // 初期描画＆タブ復帰時の日付変更チェック
