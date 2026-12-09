@@ -1,19 +1,31 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <title>If-Then ルーティンチェッカー</title>
     <!-- iPhone ホーム画面アイコン & PWA設定 -->
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="If-Thenルーティン">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#0f172a">
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
     <link rel="icon" type="image/png" href="apple-touch-icon.png">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Google Fonts: Inter & Noto Sans JP -->
@@ -22,14 +34,21 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
+        html {
+            -webkit-text-size-adjust: 100%;
+        }
         body {
-            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
             -webkit-tap-highlight-color: transparent;
-            padding-bottom: env(safe-area-inset-bottom);
+            padding-bottom: calc(6rem + env(safe-area-inset-bottom));
         }
         /* iPhone ノッチ / ダイナミックアイランド対応ヘッダー */
         .safe-header {
             padding-top: env(safe-area-inset-top);
+        }
+        /* iOS Safari 自動ズーム防止のため入力欄は常に16px以上 */
+        input, textarea, select {
+            font-size: 16px !important;
         }
         /* 横スクロールタブバーのスクロールバー非表示 */
         .no-scrollbar::-webkit-scrollbar {
@@ -50,12 +69,11 @@
         }
         /* ドラッグ＆ドロップ中のスタイル */
         .dragging-item {
-            opacity: 0.94;
-            transform: scale(1.02);
-            box-shadow: 0 12px 28px -6px rgba(79, 70, 229, 0.25);
+            opacity: 0.96;
+            transform: scale(1.015);
+            box-shadow: 0 14px 30px -6px rgba(79, 70, 229, 0.35);
             border-color: #6366f1 !important;
             z-index: 30;
-            background-color: #ffffff;
         }
         .drag-handle {
             touch-action: none;
@@ -66,91 +84,105 @@
         }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-indigo-100 selection:text-indigo-900">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/30 transition-colors duration-200">
 
-    <!-- 固定ヘッダー（safe-area-inset-top対応） -->
-    <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 safe-header">
-        <div class="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
+    <!-- 固定ヘッダー（iPhone セーフエリア対応・見切れゼロ設計） -->
+    <header class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-30 safe-header">
+        <div class="max-w-2xl mx-auto px-3.5 sm:px-4 h-14 flex items-center justify-between gap-1.5">
+            <!-- 左側：アプリアイコン＆短縮タイトル -->
+            <div class="flex items-center gap-2 shrink-0">
                 <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-sky-500 flex items-center justify-center text-white shadow-xs shrink-0">
                     <i data-lucide="check-circle-2" class="w-4 h-4"></i>
                 </div>
-                <div class="truncate">
-                    <h1 class="font-bold text-sm sm:text-base tracking-tight text-slate-900 truncate">If-Then Routine</h1>
-                </div>
+                <h1 class="font-bold text-[15px] sm:text-base tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+                    <span class="sm:hidden">If-Then</span>
+                    <span class="hidden sm:inline">If-Then Routine</span>
+                </h1>
             </div>
 
-            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <!-- 右側：同期バッジ・AI分解・テーマ切替・設定 -->
+            <div class="flex items-center gap-1.5 shrink-0">
                 <!-- Google Drive 同期ステータスバッジ -->
-                <button onclick="openSettingsModal()" id="syncStatusBadge" title="Googleドライブ同期設定" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition">
-                    <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                    <span id="syncStatusText">ローカルのみ</span>
+                <button onclick="openSettingsModal()" id="syncStatusBadge" title="Googleドライブ同期設定" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 transition whitespace-nowrap">
+                    <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                    <span id="syncStatusText" class="sm:hidden">ローカル</span>
+                    <span id="syncStatusTextFull" class="hidden sm:inline">ローカルのみ</span>
                 </button>
 
                 <!-- AIステップ分解ボタン -->
-                <button onclick="openAiModal()" class="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-sky-600 text-white text-xs font-semibold shadow-xs hover:opacity-95 active:scale-95 transition">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <button onclick="openAiModal()" class="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-sky-600 text-white text-xs font-semibold shadow-xs hover:opacity-95 active:scale-95 transition whitespace-nowrap">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i>
                     <span>AI分解</span>
                 </button>
 
+                <!-- ダーク/ライトテーマ切替ボタン -->
+                <button onclick="toggleTheme()" aria-label="テーマ切り替え" title="ダーク/ライトモード切替" class="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+                    <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+                </button>
+
                 <!-- 設定ボタン -->
-                <button onclick="openSettingsModal()" aria-label="設定" class="p-2 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 active:scale-95 transition">
-                    <i data-lucide="settings" class="w-5 h-5"></i>
+                <button onclick="openSettingsModal()" aria-label="設定" class="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+                    <i data-lucide="settings" class="w-4 h-4 sm:w-5 sm:h-5"></i>
                 </button>
             </div>
         </div>
 
-        <!-- リスト切り替えタブバー -->
-        <div class="max-w-2xl mx-auto px-4 pb-2.5 pt-1 flex items-center gap-2 overflow-x-auto no-scrollbar" id="listTabsContainer">
+        <!-- リスト切り替え横スクロールタブバー -->
+        <div class="max-w-2xl mx-auto px-3.5 sm:px-4 pb-2.5 pt-1 flex items-center gap-2 overflow-x-auto no-scrollbar" id="listTabsContainer">
             <!-- JSで動的描画 -->
         </div>
     </header>
 
     <!-- メインコンテンツ -->
-    <main class="flex-1 max-w-2xl w-full mx-auto px-4 py-5 pb-28">
+    <main class="flex-1 max-w-2xl w-full mx-auto px-3.5 sm:px-4 pt-4 pb-12">
         
-        <!-- リスト情報・進捗カード -->
-        <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-200/80 mb-5">
-            <div class="flex items-start justify-between gap-2 mb-3">
-                <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-1.5">
-                        <h2 id="currentListTitle" class="text-lg sm:text-xl font-bold text-slate-900 truncate">あさのやることリスト</h2>
-                        <button onclick="openEditListModal()" title="リスト名を編集・削除" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0">
-                            <i data-lucide="pencil" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                    <p id="initialTriggerText" class="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
-                        <span class="inline-block px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/70 font-bold text-[10px]">IF</span>
-                        <span id="initialTriggerLabel" class="truncate">朝起きて水を飲んだら</span>
-                    </p>
+        <!-- リスト情報・進捗カード（タイトル折り返し＆フル幅セグメント切替） -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-200/80 dark:border-slate-800 mb-4 space-y-3.5">
+            <!-- Row 1: リストタイトル（全文表示）＋編集・リセットボタン -->
+            <div class="flex items-start justify-between gap-2.5">
+                <div class="flex items-start gap-1.5 flex-1 min-w-0">
+                    <h2 id="currentListTitle" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug break-words">
+                        あさのやることリスト
+                    </h2>
+                    <button onclick="openEditListModal()" title="リスト名を編集・削除" class="p-1.5 mt-0.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </button>
                 </div>
 
-                <!-- 手動リセットボタン -->
-                <button onclick="resetCurrentListChecks()" class="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/80 active:scale-95 transition">
+                <!-- コンパクトなリセットボタン -->
+                <button onclick="resetCurrentListChecks()" class="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 active:scale-95 transition whitespace-nowrap">
                     <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                    <span>チェックをリセット</span>
+                    <span>リセット</span>
                 </button>
             </div>
 
-            <!-- プログレスバー -->
+            <!-- Row 2: 最初のIFトリガー（横幅いっぱいに折り返し表示） -->
+            <div class="flex items-start gap-2 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                <span class="inline-block px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800 font-bold text-[10px] shrink-0 mt-0.5">IF</span>
+                <span id="initialTriggerLabel" class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed break-words flex-1">
+                    朝起きて水を飲んだら
+                </span>
+            </div>
+
+            <!-- Row 3: プログレスバー -->
             <div class="space-y-1.5">
                 <div class="flex justify-between items-center text-xs font-medium">
-                    <span id="progressStatusText" class="text-slate-600">0 / 4 完了</span>
-                    <span id="progressPercentText" class="text-indigo-600 font-bold">0%</span>
+                    <span id="progressStatusText" class="text-slate-600 dark:text-slate-400">0 / 4 完了</span>
+                    <span id="progressPercentText" class="text-indigo-600 dark:text-indigo-400 font-bold">0%</span>
                 </div>
-                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                     <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-600 to-sky-500 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
                 </div>
             </div>
 
-            <!-- 表示モード切り替え -->
-            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                <span class="text-xs font-medium text-slate-500">表示モード</span>
-                <div class="inline-flex p-1 rounded-xl bg-slate-100">
-                    <button id="modeFocusBtn" onclick="setViewMode('focus')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            <!-- Row 4: 全幅セグメントコントロール（表示モード切替） -->
+            <div class="pt-1">
+                <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 gap-1">
+                    <button id="modeFocusBtn" onclick="setViewMode('focus')" class="py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-center">
                         集中モード (If-Then)
                     </button>
-                    <button id="modeListBtn" onclick="setViewMode('list')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                    <button id="modeListBtn" onclick="setViewMode('list')" class="py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-center">
                         一覧表示モード
                     </button>
                 </div>
@@ -158,55 +190,55 @@
         </section>
 
         <!-- 集中モード：現在のアクティブステップカード -->
-        <section id="focusCardContainer" class="mb-6 hidden">
+        <section id="focusCardContainer" class="mb-5 hidden">
             <!-- JSで動的描画 -->
         </section>
 
         <!-- 並べ替えヒント -->
-        <div id="reorderHint" class="hidden mb-2.5 px-1 flex items-center justify-between text-[11px] text-slate-400">
-            <span>左の「≡」をドラッグ、または「↑↓」で順番を変更できます</span>
+        <div id="reorderHint" class="hidden mb-2.5 px-1 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>左の「≡」をドラッグ、または下段の「↑↓」で順番変更</span>
         </div>
 
         <!-- ステップ一覧コンテナ -->
-        <section id="itemsContainer" class="space-y-2.5">
+        <section id="itemsContainer" class="space-y-3">
             <!-- JSで動的描画 -->
         </section>
 
-        <!-- 新しい項目を追加フォーム -->
+        <!-- 新しい項目を追加フォーム（16pxフォントでiOS自動ズーム防止） -->
         <form onsubmit="handleAddItem(event)" class="mt-5 flex gap-2">
-            <input type="text" id="newItemInput" placeholder="新しいやることを追加..." class="flex-1 bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 shadow-2xs transition">
-            <button type="submit" class="px-5 py-3 rounded-2xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 active:scale-95 transition shadow-2xs shrink-0 flex items-center gap-1">
+            <input type="text" id="newItemInput" placeholder="新しいやることを追加..." class="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-2xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 shadow-2xs transition">
+            <button type="submit" class="px-4 sm:px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm sm:text-base font-semibold active:scale-95 transition shadow-2xs shrink-0 flex items-center gap-1">
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span>追加</span>
             </button>
         </form>
     </main>
 
-    <!-- トースト通知（アンドゥボタン対応） -->
-    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 pointer-events-none transition-all duration-200 max-w-[92vw]">
-        <div class="bg-slate-900/95 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg backdrop-blur-sm flex items-center gap-2.5">
-            <span id="toastMessage" class="truncate">通知メッセージ</span>
-            <button id="toastUndoBtn" type="button" onclick="handleToastUndo()" class="hidden shrink-0 px-2.5 py-1 rounded-full bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold transition">
+    <!-- トースト通知（アンドゥボタン対応・iPhone下部バー回避位置） -->
+    <div id="toast" class="fixed bottom-20 sm:bottom-8 left-1/2 -translate-x-1/2 z-50 opacity-0 pointer-events-none transition-all duration-200 max-w-[92vw]">
+        <div class="bg-slate-900/95 dark:bg-slate-800/95 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-2xl shadow-xl border border-slate-700/80 backdrop-blur-md flex items-center gap-3">
+            <span id="toastMessage" class="leading-snug">通知メッセージ</span>
+            <button id="toastUndoBtn" type="button" onclick="handleToastUndo()" class="hidden shrink-0 px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold transition whitespace-nowrap">
                 もとに戻す
             </button>
         </div>
     </div>
 
     <!-- モーダル：新規リスト作成 -->
-    <div id="newListModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 mb-4">新しいリストを作成</h3>
+    <div id="newListModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">新しいリストを作成</h3>
             <form onsubmit="handleCreateList(event)" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">リスト名</label>
-                    <input type="text" id="newListNameInput" required placeholder="例：夜のルーティン、仕事開始前" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">リスト名</label>
+                    <input type="text" id="newListNameInput" required placeholder="例：夜のルーティン、仕事開始前" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">最初のきっかけ（IFトリガー）</label>
-                    <input type="text" id="newListTriggerInput" placeholder="例：お風呂から出たら、PCを開いたら" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">最初のきっかけ（IFトリガー）</label>
+                    <input type="text" id="newListTriggerInput" placeholder="例：お風呂から出たら、PCを開いたら" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeModal('newListModal')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">キャンセル</button>
+                    <button type="button" onclick="closeModal('newListModal')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">キャンセル</button>
                     <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700">作成する</button>
                 </div>
             </form>
@@ -214,24 +246,24 @@
     </div>
 
     <!-- モーダル：リスト編集・削除 -->
-    <div id="editListModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100">
-            <h3 class="text-lg font-bold text-slate-900 mb-4">リストの設定</h3>
+    <div id="editListModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">リストの設定</h3>
             <form onsubmit="handleUpdateList(event)" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">リスト名</label>
-                    <input type="text" id="editListNameInput" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">リスト名</label>
+                    <input type="text" id="editListNameInput" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">最初のきっかけ（IFトリガー）</label>
-                    <input type="text" id="editListTriggerInput" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">最初のきっかけ（IFトリガー）</label>
+                    <input type="text" id="editListTriggerInput" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
                 </div>
-                <div class="flex items-center justify-between pt-3 border-t border-slate-100">
-                    <button type="button" id="deleteListBtn" onclick="handleDeleteCurrentList()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">
+                <div class="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" id="deleteListBtn" onclick="handleDeleteCurrentList()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-500/10 transition">
                         このリストを削除
                     </button>
                     <div class="flex gap-2">
-                        <button type="button" onclick="closeModal('editListModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">閉じる</button>
+                        <button type="button" onclick="closeModal('editListModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">閉じる</button>
                         <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700">保存</button>
                     </div>
                 </div>
@@ -240,50 +272,50 @@
     </div>
 
     <!-- モーダル：AIステップ分解 -->
-    <div id="aiModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+    <div id="aiModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[88vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-2">
-                    <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
                         <i data-lucide="sparkles" class="w-4 h-4"></i>
                     </span>
-                    <h3 class="text-lg font-bold text-slate-900">AIでステップ分解</h3>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">AIでステップ分解</h3>
                 </div>
-                <button onclick="closeModal('aiModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+                <button onclick="closeModal('aiModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-            <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
                 達成したい習慣や時間帯を入力すると、迷わず動ける小さな連続ステップ（4〜6個）に分解します。
             </p>
 
             <div class="space-y-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">習慣・目標のテーマ</label>
-                    <input type="text" id="aiPromptInput" placeholder="例：寝る前のリラックス習慣、帰宅後の片付け" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">習慣・目標のテーマ</label>
+                    <input type="text" id="aiPromptInput" placeholder="例：寝る前のリラックス習慣、帰宅後の片付け" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
                 </div>
-                <button id="aiGenerateBtn" onclick="generateAiSteps()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 text-white text-sm font-semibold shadow-xs hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                <button id="aiGenerateBtn" onclick="generateAiSteps()" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 text-white text-sm font-semibold shadow-xs hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2">
                     <span>ステップを提案してもらう</span>
                 </button>
             </div>
 
             <!-- AIエラー表示 -->
-            <div id="aiErrorBox" class="hidden mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700"></div>
+            <div id="aiErrorBox" class="hidden mt-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs sm:text-sm text-rose-600 dark:text-rose-300 leading-relaxed"></div>
 
             <!-- AI生成結果プレビュー -->
-            <div id="aiResultContainer" class="hidden mt-5 pt-4 border-t border-slate-100 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-slate-700">提案されたステップ（選択・編集可）</span>
-                    <span id="aiSuggestedTriggerBadge" class="text-[11px] bg-sky-50 text-sky-700 px-2 py-0.5 rounded-md font-medium truncate max-w-[55%]"></span>
+            <div id="aiResultContainer" class="hidden mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                <div class="space-y-1">
+                    <span class="text-xs font-bold text-slate-700 dark:text-slate-200 block">提案されたステップ（選択・編集可）</span>
+                    <span id="aiSuggestedTriggerBadge" class="inline-block text-xs bg-sky-500/15 text-sky-700 dark:text-sky-300 px-2.5 py-1 rounded-lg font-medium break-words"></span>
                 </div>
-                <div id="aiPreviewList" class="space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-200/70 max-h-60 overflow-y-auto">
+                <div id="aiPreviewList" class="space-y-2 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 max-h-60 overflow-y-auto">
                     <!-- JSで描画 -->
                 </div>
-                <div class="grid grid-cols-2 gap-2 pt-1">
-                    <button onclick="applyAiSteps('current')" class="py-2.5 px-3 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    <button onclick="applyAiSteps('current')" class="py-3 px-3 rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-xs sm:text-sm font-semibold hover:opacity-90 transition">
                         今のリストに追加
                     </button>
-                    <button onclick="applyAiSteps('new')" class="py-2.5 px-3 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">
+                    <button onclick="applyAiSteps('new')" class="py-3 px-3 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-700 transition">
                         新しいリストとして作成
                     </button>
                 </div>
@@ -292,80 +324,80 @@
     </div>
 
     <!-- モーダル：個別項目のAI再考 -->
-    <div id="reconsiderModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+    <div id="reconsiderModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[88vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-2">
-                    <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
                         <i data-lucide="sparkles" class="w-4 h-4"></i>
                     </span>
-                    <h3 class="text-lg font-bold text-slate-900">AIでこの項目を再考</h3>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">AIでこの項目を再考</h3>
                 </div>
-                <button onclick="closeModal('reconsiderModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+                <button onclick="closeModal('reconsiderModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
             <!-- 対象項目とIF文脈の表示 -->
-            <div class="bg-slate-50 rounded-2xl p-3.5 mb-4 border border-slate-200/70 space-y-1">
-                <div class="text-[11px] text-slate-500 flex items-center gap-1.5">
-                    <span class="px-1.5 py-0.5 rounded bg-sky-100/80 text-sky-700 font-bold text-[10px]">IF</span>
-                    <span id="reconsiderIfContext" class="truncate">前のステップのあと</span>
+            <div class="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-3.5 mb-4 border border-slate-200/70 dark:border-slate-700/80 space-y-1.5">
+                <div class="text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold text-[10px] shrink-0 mt-0.5">IF</span>
+                    <span id="reconsiderIfContext" class="break-words">前のステップのあと</span>
                 </div>
-                <div class="text-sm sm:text-base font-bold text-slate-900" id="reconsiderTargetText">対象の項目名</div>
+                <div class="text-base font-bold text-slate-900 dark:text-white break-words" id="reconsiderTargetText">対象の項目名</div>
             </div>
 
             <!-- クイック調整チップ -->
-            <div class="space-y-2.5 mb-4">
-                <label class="block text-xs font-semibold text-slate-600">再考の方向性（タップで選択）</label>
-                <div class="flex flex-wrap gap-1.5" id="reconsiderChips">
-                    <button type="button" onclick="selectReconsiderPreset(this, '2〜3個のマイクロステップに細分化する')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 transition">
+            <div class="space-y-3 mb-4">
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400">再考の方向性（タップで選択）</label>
+                <div class="flex flex-wrap gap-2" id="reconsiderChips">
+                    <button type="button" onclick="selectReconsiderPreset(this, '2〜3個のマイクロステップに細分化する')" class="reconsider-chip px-3 py-2 rounded-xl text-xs font-medium bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 transition text-left">
                         2〜3個のマイクロステップに細分化する
                     </button>
-                    <button type="button" onclick="selectReconsiderPreset(this, 'もっと小さくハードルを下げる')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200/70 transition">
+                    <button type="button" onclick="selectReconsiderPreset(this, 'もっと小さくハードルを下げる')" class="reconsider-chip px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-700 transition text-left">
                         もっと小さくハードルを下げる
                     </button>
-                    <button type="button" onclick="selectReconsiderPreset(this, '2分で始められる形にする')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200/70 transition">
+                    <button type="button" onclick="selectReconsiderPreset(this, '2分で始められる形にする')" class="reconsider-chip px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-700 transition text-left">
                         2分で始められる形にする
                     </button>
-                    <button type="button" onclick="selectReconsiderPreset(this, '具体的な行動に言い換える')" class="reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200/70 transition">
+                    <button type="button" onclick="selectReconsiderPreset(this, '具体的な行動に言い換える')" class="reconsider-chip px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-700 transition text-left">
                         具体的な行動に言い換える
                     </button>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1 mt-2">追加の要望・メモ（任意）</label>
-                    <input type="text" id="reconsiderCustomInput" placeholder="例：ノートを開くだけにする、朝忙しくてもできる形に" class="w-full border border-slate-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 mt-2">追加の要望・メモ（任意）</label>
+                    <input type="text" id="reconsiderCustomInput" placeholder="例：ノートを開くだけにする、朝忙しくてもできる形に" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
                 </div>
 
-                <button id="reconsiderGenerateBtn" onclick="generateReconsiderOptions()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 text-white text-sm font-semibold shadow-xs hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                <button id="reconsiderGenerateBtn" onclick="generateReconsiderOptions()" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 text-white text-sm font-semibold shadow-xs hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2">
                     <span>AIに改善案を出してもらう</span>
                 </button>
             </div>
 
             <!-- エラー表示 -->
-            <div id="reconsiderErrorBox" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700"></div>
+            <div id="reconsiderErrorBox" class="hidden mb-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs sm:text-sm text-rose-600 dark:text-rose-300 leading-relaxed"></div>
 
             <!-- 生成結果 -->
-            <div id="reconsiderResultContainer" class="hidden pt-4 border-t border-slate-100 space-y-4">
+            <div id="reconsiderResultContainer" class="hidden pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
                 <!-- 2〜3個のマイクロステップに細分化案 -->
-                <div class="bg-sky-50/70 rounded-2xl p-3.5 border border-sky-200/80 space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-sky-900">2〜3個の小さなステップに細分化する案</span>
-                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-white text-sky-700 border border-sky-200">選択・編集可</span>
+                <div class="bg-sky-500/10 rounded-2xl p-3.5 border border-sky-500/30 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-sky-800 dark:text-sky-300">2〜3個の小さなステップに細分化する案</span>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">編集可</span>
                     </div>
-                    <div id="reconsiderMicroStepsList" class="space-y-1.5">
+                    <div id="reconsiderMicroStepsList" class="space-y-2">
                         <!-- JSで描画 -->
                     </div>
-                    <button type="button" onclick="applyReconsiderMicroSteps()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition shadow-2xs">
+                    <button type="button" onclick="applyReconsiderMicroSteps()" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold transition shadow-2xs">
                         選択したマイクロステップに細分化して置き換える
                     </button>
                 </div>
 
                 <!-- 3つの言い換え案 -->
                 <div class="space-y-2">
-                    <div class="text-xs font-bold text-slate-700">1つの項目に置き換える案（テキスト編集可）</div>
-                    <div id="reconsiderAlternativesList" class="space-y-2">
+                    <div class="text-xs font-bold text-slate-700 dark:text-slate-300">1つの項目に置き換える案（テキスト編集可）</div>
+                    <div id="reconsiderAlternativesList" class="space-y-2.5">
                         <!-- JSで描画 -->
                     </div>
                 </div>
@@ -374,60 +406,60 @@
     </div>
 
     <!-- モーダル：設定（Googleドライブ同期・APIキー・JSONバックアップ） -->
-    <div id="settingsModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-100 max-h-[90vh] overflow-y-auto space-y-5">
+    <div id="settingsModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[88vh] overflow-y-auto space-y-5">
             <div class="flex items-center justify-between">
-                <h3 class="text-lg font-bold text-slate-900">設定・データ同期</h3>
-                <button onclick="closeModal('settingsModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">設定・データ同期</h3>
+                <button onclick="closeModal('settingsModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
             <!-- 1. Googleドライブ同期（GAS連携） -->
-            <div class="p-4 rounded-2xl bg-sky-50/70 border border-sky-200/80 space-y-3">
-                <div class="flex items-center justify-between">
+            <div class="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 space-y-3">
+                <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
-                        <i data-lucide="cloud" class="w-4 h-4 text-sky-600"></i>
-                        <span class="text-sm font-bold text-slate-800">Googleドライブ自動保存（GAS）</span>
+                        <i data-lucide="cloud" class="w-4 h-4 text-sky-500"></i>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Googleドライブ自動保存（GAS）</span>
                     </div>
-                    <span id="modalSyncStatus" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">ローカルのみ</span>
+                    <span id="modalSyncStatus" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">ローカルのみ</span>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">GAS ウェブアプリ URL</label>
-                    <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">GAS ウェブアプリ URL</label>
+                    <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/..." class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500">
                 </div>
 
                 <!-- 自動保存トグル -->
                 <div class="flex items-center justify-between pt-0.5">
-                    <span class="text-xs font-medium text-slate-700">変更時に自動でDriveへ保存（2.5秒後）</span>
+                    <span class="text-xs font-medium text-slate-700 dark:text-slate-300">変更時に自動でDriveへ保存（2.5秒後）</span>
                     <label class="relative inline-flex items-center cursor-pointer">
                         <input type="checkbox" id="autoSyncToggle" class="sr-only peer">
-                        <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600"></div>
+                        <div class="w-10 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600"></div>
                     </label>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
-                    <button type="button" onclick="syncToDrive(true)" class="py-2 px-3 rounded-xl bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition">
+                    <button type="button" onclick="syncToDrive(true)" class="py-2.5 px-3 rounded-xl bg-sky-600 text-white text-xs sm:text-sm font-semibold hover:bg-sky-700 transition">
                         今すぐ同期
                     </button>
-                    <button type="button" onclick="loadFromDrive()" class="py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition">
+                    <button type="button" onclick="loadFromDrive()" class="py-2.5 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition">
                         ドライブから復元
                     </button>
                 </div>
 
                 <!-- 折りたたみ：GASスクリプト表示・コピー -->
                 <details class="pt-1">
-                    <summary class="text-xs font-semibold text-sky-700 cursor-pointer hover:underline select-none">
+                    <summary class="text-xs font-semibold text-sky-700 dark:text-sky-400 cursor-pointer hover:underline select-none py-1">
                         GASスクリプトを表示・コピー（初回セットアップ用）
                     </summary>
                     <div class="mt-2 space-y-2">
-                        <p class="text-[11px] text-slate-600 leading-relaxed">
+                        <p class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
                             Googleドライブで「新規 → その他 → Google Apps Script」を開き、以下のコードを貼り付けて「デプロイ → 新しいデプロイ（ウェブアプリ／アクセスできるユーザー：全員）」で発行されたURLを上に貼ってください。
                         </p>
                         <div class="relative">
-                            <pre id="gasCodeBlock" class="bg-slate-900 text-slate-100 text-[10px] p-3 rounded-xl overflow-x-auto leading-relaxed max-h-40"></pre>
-                            <button type="button" onclick="copyGasCode()" class="mt-1.5 w-full py-1.5 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-700 transition">
+                            <pre id="gasCodeBlock" class="bg-slate-950 text-slate-100 text-[11px] p-3 rounded-xl overflow-x-auto leading-relaxed max-h-40 border border-slate-800"></pre>
+                            <button type="button" onclick="copyGasCode()" class="mt-2 w-full py-2 rounded-lg bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700 transition">
                                 GASコードをコピーする
                             </button>
                         </div>
@@ -436,13 +468,13 @@
             </div>
 
             <!-- 2. ローカルJSONバックアップ -->
-            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2.5">
-                <div class="text-sm font-bold text-slate-800">ファイルバックアップ（JSON）</div>
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-2.5">
+                <div class="text-sm font-bold text-slate-800 dark:text-slate-100">ファイルバックアップ（JSON）</div>
                 <div class="grid grid-cols-2 gap-2">
-                    <button type="button" onclick="exportJsonFile()" class="py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-100 transition">
+                    <button type="button" onclick="exportJsonFile()" class="py-2.5 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition">
                         JSONを書き出し
                     </button>
-                    <label class="py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-100 transition text-center cursor-pointer">
+                    <label class="py-2.5 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition text-center cursor-pointer flex items-center justify-center">
                         JSONを読み込み
                         <input type="file" accept=".json" onchange="importJsonFile(event)" class="hidden">
                     </label>
@@ -450,16 +482,16 @@
             </div>
 
             <!-- 3. Gemini API キー設定 -->
-            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
-                <label class="block text-sm font-bold text-slate-800">Gemini API キー（AIステップ分解・再考用）</label>
-                <p class="text-[11px] text-slate-500 leading-relaxed">
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-2">
+                <label class="block text-sm font-bold text-slate-800 dark:text-slate-100">Gemini API キー（AIステップ分解・再考用）</label>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                     AI機能を使う場合は、Google AI Studioで発行したAPIキーを入力してください。
                 </p>
-                <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
             </div>
 
             <div class="flex justify-end gap-2 pt-1">
-                <button onclick="saveSettings()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800">設定を保存して閉じる</button>
+                <button onclick="saveSettings()" class="w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700">設定を保存して閉じる</button>
             </div>
         </div>
     </div>
@@ -512,6 +544,7 @@ function doPost(e) {
             lastResetDate: getTodayString(),
             activeListId: "morning-routine",
             viewMode: "focus", // "focus" | "list"
+            theme: "dark", // "dark" | "light"
             apiKey: "",
             gasUrl: "",
             autoSync: true,
@@ -543,6 +576,27 @@ function doPost(e) {
         let undoHistoryStack = [];
         let pendingToastUndoAction = null;
 
+        // テーマ適用
+        function applyTheme() {
+            const isDark = appState.theme !== "light";
+            const htmlEl = document.documentElement;
+            const metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (isDark) {
+                htmlEl.classList.add("dark");
+                if (metaTheme) metaTheme.setAttribute("content", "#0f172a");
+            } else {
+                htmlEl.classList.remove("dark");
+                if (metaTheme) metaTheme.setAttribute("content", "#ffffff");
+            }
+        }
+
+        function toggleTheme() {
+            appState.theme = appState.theme === "light" ? "dark" : "light";
+            applyTheme();
+            saveState(false);
+            if (window.lucide) lucide.createIcons();
+        }
+
         // ローカル日付文字列 YYYY-MM-DD
         function getTodayString() {
             const now = new Date();
@@ -563,6 +617,7 @@ function doPost(e) {
                 }
                 parsed.apiKey = (parsed.apiKey || "").trim();
                 parsed.gasUrl = (parsed.gasUrl || "").trim();
+                if (!parsed.theme) parsed.theme = "dark";
                 if (typeof parsed.autoSync !== "boolean") parsed.autoSync = true;
 
                 const today = getTodayString();
@@ -597,36 +652,42 @@ function doPost(e) {
         function setSyncStatus(status) {
             currentSyncStatus = status;
             const dot = document.getElementById("syncStatusDot");
-            const text = document.getElementById("syncStatusText");
+            const textShort = document.getElementById("syncStatusText");
+            const textFull = document.getElementById("syncStatusTextFull");
             const modalBadge = document.getElementById("modalSyncStatus");
-            if (!dot || !text) return;
+            if (!dot || !textShort) return;
 
             if (!appState.gasUrl) {
-                dot.className = "w-2 h-2 rounded-full bg-slate-400";
-                text.textContent = "ローカルのみ";
+                dot.className = "w-2 h-2 rounded-full bg-slate-400 shrink-0";
+                textShort.textContent = "ローカル";
+                if (textFull) textFull.textContent = "ローカルのみ";
                 if (modalBadge) modalBadge.textContent = "未設定（ローカルのみ）";
                 return;
             }
 
             switch (status) {
                 case "pending":
-                    dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
-                    text.textContent = "同期待機中...";
+                    dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0";
+                    textShort.textContent = "待機中";
+                    if (textFull) textFull.textContent = "同期待機中...";
                     if (modalBadge) modalBadge.textContent = "同期待機中...";
                     break;
                 case "syncing":
-                    dot.className = "w-2 h-2 rounded-full bg-sky-500 animate-ping";
-                    text.textContent = "同期中...";
+                    dot.className = "w-2 h-2 rounded-full bg-sky-500 animate-ping shrink-0";
+                    textShort.textContent = "同期中";
+                    if (textFull) textFull.textContent = "同期中...";
                     if (modalBadge) modalBadge.textContent = "同期中...";
                     break;
                 case "saved":
-                    dot.className = "w-2 h-2 rounded-full bg-emerald-500";
-                    text.textContent = "同期済み";
+                    dot.className = "w-2 h-2 rounded-full bg-emerald-500 shrink-0";
+                    textShort.textContent = "同期済";
+                    if (textFull) textFull.textContent = "同期済み";
                     if (modalBadge) modalBadge.textContent = "同期済み";
                     break;
                 case "error":
-                    dot.className = "w-2 h-2 rounded-full bg-rose-500";
-                    text.textContent = "同期エラー";
+                    dot.className = "w-2 h-2 rounded-full bg-rose-500 shrink-0";
+                    textShort.textContent = "エラー";
+                    if (textFull) textFull.textContent = "同期エラー";
                     if (modalBadge) modalBadge.textContent = "同期エラー";
                     break;
             }
@@ -807,7 +868,6 @@ function doPost(e) {
             const originalText = groupItems[0].originalText;
             if (!originalText) return;
 
-            // グループ内の全項目が完了していた場合のみ完了状態を引き継ぐ
             const allDone = groupItems.every(i => i.done);
 
             const restoredItem = {
@@ -816,7 +876,6 @@ function doPost(e) {
                 done: allDone
             };
 
-            // 最初の出現位置に元の項目を戻し、同じ aiGroupId を持つ項目をすべて取り除く
             const newItems = [];
             let inserted = false;
             for (const item of list.items) {
@@ -849,6 +908,7 @@ function doPost(e) {
 
         // 全体レンダリング
         function render() {
+            applyTheme();
             setSyncStatus(currentSyncStatus);
             renderTabs();
             renderHeaderAndProgress();
@@ -872,12 +932,12 @@ function doPost(e) {
                 const btn = document.createElement("button");
                 btn.className = `shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 ${
                     isActive
-                        ? "bg-slate-900 text-white shadow-2xs"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                        ? "bg-indigo-600 text-white shadow-2xs"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
                 }`;
                 btn.innerHTML = `
                     <span>${escapeHtml(list.name)}</span>
-                    <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? "bg-white/20 text-white" : "bg-slate-200/80 text-slate-600"}">
+                    <span class="text-[11px] px-1.5 py-0.2 rounded-full ${isActive ? "bg-white/20 text-white" : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"}">
                         ${doneCount}/${totalCount}
                     </span>
                 `;
@@ -892,7 +952,7 @@ function doPost(e) {
 
             // 新規リスト追加ボタン
             const addBtn = document.createElement("button");
-            addBtn.className = "shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition flex items-center gap-1";
+            addBtn.className = "shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 transition flex items-center gap-1";
             addBtn.innerHTML = `<i data-lucide="plus" class="w-3.5 h-3.5"></i><span>リスト追加</span>`;
             addBtn.onclick = openNewListModal;
             container.appendChild(addBtn);
@@ -918,15 +978,15 @@ function doPost(e) {
             const focusBtn = document.getElementById("modeFocusBtn");
             const listBtn = document.getElementById("modeListBtn");
             if (appState.viewMode === "focus") {
-                focusBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-2xs transition";
-                listBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+                focusBtn.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-2xs transition text-center";
+                listBtn.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition text-center";
             } else {
-                listBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-2xs transition";
-                focusBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+                listBtn.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-2xs transition text-center";
+                focusBtn.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition text-center";
             }
         }
 
-        // 個別項目カードDOMの生成（一覧モード＆集中モード下部の共通描画）
+        // 2段構成のモバイル最適化タスクカード生成（タスク名が横幅いっぱいに表示される）
         function createItemCardElement(list, item, index, currentIndex, isInsideSubdivisionGroup) {
             const isCurrentFocus = appState.viewMode === "focus" && index === currentIndex;
             const isDimmed = appState.viewMode === "focus" && !isCurrentFocus;
@@ -937,84 +997,90 @@ function doPost(e) {
             const card = document.createElement("div");
             card.dataset.itemId = item.id;
             card.dataset.index = index;
-            card.className = `routine-item-card group bg-white rounded-2xl p-3 sm:p-4 border transition-all ${
+            card.className = `routine-item-card group bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border transition-all ${
                 isCurrentFocus
-                    ? "border-indigo-400 ring-2 ring-indigo-500/15 shadow-2xs"
+                    ? "border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs"
                     : isInsideSubdivisionGroup
-                        ? "border-sky-200/80 shadow-2xs"
-                        : "border-slate-200/80 shadow-2xs"
-            } ${isDimmed ? "opacity-65 hover:opacity-100" : ""}`;
+                        ? "border-sky-300/80 dark:border-sky-800/80 shadow-2xs"
+                        : "border-slate-200/80 dark:border-slate-800 shadow-2xs"
+            } ${isDimmed ? "opacity-75 hover:opacity-100" : ""}`;
 
             if (editingItemId === item.id) {
                 card.innerHTML = `
-                    <form onsubmit="saveItemEdit(event, '${item.id}')" class="flex items-center gap-2">
-                        <input type="text" id="edit-input-${item.id}" value="${escapeHtml(item.text)}" class="flex-1 border border-indigo-400 rounded-xl px-3 py-1.5 text-sm focus:outline-none">
-                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">保存</button>
-                        <button type="button" onclick="cancelItemEdit()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs">取消</button>
+                    <form onsubmit="saveItemEdit(event, '${item.id}')" class="space-y-2.5">
+                        <input type="text" id="edit-input-${item.id}" value="${escapeHtml(item.text)}" class="w-full bg-slate-50 dark:bg-slate-800 border border-indigo-500 text-slate-900 dark:text-white rounded-xl px-3.5 py-2.5 text-base focus:outline-none">
+                        <div class="flex justify-end gap-2">
+                            <button type="button" onclick="cancelItemEdit()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs sm:text-sm font-medium">キャンセル</button>
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold">保存</button>
+                        </div>
                     </form>
                 `;
                 setTimeout(() => document.getElementById(`edit-input-${item.id}`)?.focus(), 10);
                 return card;
             }
 
-            // 単一項目としてAI書き換えされた場合（連続グループヘッダーを持たない場合）にカード内にも「もとに戻す」ボタンを表示
             const showInlineRevert = Boolean(item.aiGroupId && item.originalText && !isInsideSubdivisionGroup);
 
             card.innerHTML = `
-                <div class="flex items-center gap-2 sm:gap-3">
-                    <!-- ドラッグハンドル（マウス＆タッチ両対応） -->
-                    <div class="drag-handle p-1.5 -ml-1 rounded-lg text-slate-300 hover:text-slate-600 hover:bg-slate-100 shrink-0 select-none" title="ドラッグして順番を変更">
+                <!-- 上段（メイン行）：左ハンドル + 大きなチェックボックス + フル幅テキスト列 -->
+                <div class="flex items-start gap-2.5 sm:gap-3">
+                    <!-- ドラッグハンドル -->
+                    <div class="drag-handle p-1.5 -ml-1.5 mt-0.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 select-none" title="ドラッグして順番を変更">
                         <i data-lucide="grip-vertical" class="w-4 h-4"></i>
                     </div>
 
-                    <!-- チェックボックス -->
-                    <button onclick="toggleItemCheck('${item.id}')" aria-label="完了切り替え" class="w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 transition ${
+                    <!-- 28px タップしやすいチェックボックス -->
+                    <button onclick="toggleItemCheck('${item.id}')" aria-label="完了切り替え" class="w-7 h-7 mt-0.5 rounded-xl border-2 flex items-center justify-center shrink-0 transition ${
                         item.done
                             ? "bg-indigo-600 border-indigo-600 text-white animate-check"
-                            : "border-slate-300 hover:border-indigo-500 bg-white"
+                            : "border-slate-300 dark:border-slate-600 hover:border-indigo-500 bg-white dark:bg-slate-800"
                     }">
                         ${item.done ? `<i data-lucide="check" class="w-4 h-4"></i>` : ""}
                     </button>
 
-                    <!-- テキストとIf-Thenヒント -->
+                    <!-- フル幅テキスト列（右側にボタンを置かないので全文が見やすく折り返される） -->
                     <div class="flex-1 min-w-0 cursor-pointer" onclick="toggleItemCheck('${item.id}')">
-                        <div class="text-[11px] text-slate-400 truncate flex items-center gap-1">
-                            <span class="font-bold text-slate-500">${index + 1}.</span>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 leading-snug break-words">
+                            <span class="font-bold text-slate-600 dark:text-slate-300">${index + 1}.</span>
                             <span>IF: ${escapeHtml(ifText)}</span>
                         </div>
-                        <div class="text-sm sm:text-base font-medium mt-0.5 break-words ${
-                            item.done ? "line-through text-slate-400" : "text-slate-800"
+                        <div class="text-base sm:text-[17px] font-bold leading-snug mt-1 break-words ${
+                            item.done ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"
                         }">
                             ${escapeHtml(item.text)}
                         </div>
                         ${showInlineRevert ? `
-                            <div class="mt-1.5 flex items-center gap-2 flex-wrap">
-                                <span class="text-[10px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200/70 truncate max-w-[200px]">
+                            <div class="mt-2 flex items-center gap-2 flex-wrap">
+                                <span class="text-[11px] text-sky-700 dark:text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded-md border border-sky-500/20 break-words">
                                     元: ${escapeHtml(item.originalText)}
                                 </span>
-                                <button type="button" onclick="event.stopPropagation(); revertAiGroup('${item.aiGroupId}')" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-[11px] font-semibold transition">
-                                    <i data-lucide="undo-2" class="w-3 h-3"></i>
+                                <button type="button" onclick="event.stopPropagation(); revertAiGroup('${item.aiGroupId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-xs font-semibold transition">
+                                    <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
                                     <span>もとに戻す</span>
                                 </button>
                             </div>
                         ` : ""}
                     </div>
+                </div>
 
-                    <!-- AI再考・並べ替え（↑↓）・編集・削除ボタン -->
-                    <div class="flex items-center gap-0.5 shrink-0">
-                        <button onclick="openReconsiderModal('${item.id}')" title="AIでこの項目を再考・細分化" class="p-1.5 rounded-lg text-indigo-500 hover:text-indigo-700 hover:bg-indigo-50 transition">
-                            <i data-lucide="sparkles" class="w-4 h-4"></i>
-                        </button>
-                        <button onclick="moveItem('${item.id}', -1)" ${index === 0 ? "disabled" : ""} title="1つ上へ" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 disabled:pointer-events-none">
+                <!-- 下段（アクションツールバー行）：押しやすい操作ボタンを横並びに配置 -->
+                <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1 pl-8 sm:pl-9">
+                    <button onclick="openReconsiderModal('${item.id}')" title="AIでこの項目を再考・細分化" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-xs font-semibold transition">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span>AI再考</span>
+                    </button>
+
+                    <div class="flex items-center gap-1">
+                        <button onclick="moveItem('${item.id}', -1)" ${index === 0 ? "disabled" : ""} aria-label="1つ上へ" title="1つ上へ" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-25 disabled:pointer-events-none transition">
                             <i data-lucide="chevron-up" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="moveItem('${item.id}', 1)" ${index === list.items.length - 1 ? "disabled" : ""} title="1つ下へ" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 disabled:pointer-events-none">
+                        <button onclick="moveItem('${item.id}', 1)" ${index === list.items.length - 1 ? "disabled" : ""} aria-label="1つ下へ" title="1つ下へ" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-25 disabled:pointer-events-none transition">
                             <i data-lucide="chevron-down" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="startItemEdit('${item.id}')" title="編集" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50">
+                        <button onclick="startItemEdit('${item.id}')" aria-label="編集" title="編集" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-500/10 transition">
                             <i data-lucide="pencil" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="deleteItem('${item.id}')" title="削除" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                        <button onclick="deleteItem('${item.id}')" aria-label="削除" title="削除" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition">
                             <i data-lucide="trash-2" class="w-4 h-4"></i>
                         </button>
                     </div>
@@ -1042,9 +1108,9 @@ function doPost(e) {
                 focusContainer.classList.add("hidden");
                 reorderHint.classList.add("hidden");
                 itemsContainer.innerHTML = `
-                    <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 text-slate-400">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 text-center border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400">
                         <p class="text-sm font-medium">まだ項目がありません</p>
-                        <p class="text-xs mt-1">下の入力欄から追加するか、右上の「AI分解」を使ってみましょう</p>
+                        <p class="text-xs mt-1.5">下の入力欄から追加するか、右上の「AI分解」を使ってみましょう</p>
                     </div>
                 `;
                 return;
@@ -1059,12 +1125,17 @@ function doPost(e) {
                 reorderHint.classList.add("hidden");
                 if (currentIndex === -1) {
                     focusContainer.innerHTML = `
-                        <div class="bg-gradient-to-br from-emerald-500 to-teal-600 rounded-3xl p-6 text-white shadow-md text-center">
-                            <div class="w-12 h-12 rounded-2xl bg-white/20 mx-auto flex items-center justify-center mb-3">
+                        <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-3xl p-6 text-white shadow-md text-center space-y-3">
+                            <div class="w-12 h-12 rounded-2xl bg-white/20 mx-auto flex items-center justify-center">
                                 <i data-lucide="check" class="w-6 h-6 text-white"></i>
                             </div>
-                            <h3 class="text-lg font-bold">すべてのルーティンが完了しました！</h3>
-                            <p class="text-xs text-emerald-50 mt-1">素晴らしいスタートです。今日も良い一日をお過ごしください。</p>
+                            <h3 class="text-lg font-bold">すべてのステップが完了しました！</h3>
+                            <p class="text-xs sm:text-sm text-emerald-50">素晴らしいスタートです。今日も良い一日をお過ごしください。</p>
+                            <div class="pt-1">
+                                <button onclick="resetCurrentListChecks()" class="px-4 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-semibold transition">
+                                    チェックをリセットして最初から行う
+                                </button>
+                            </div>
                         </div>
                     `;
                 } else {
@@ -1075,20 +1146,20 @@ function doPost(e) {
                     const hasAiRevert = Boolean(currentItem.aiGroupId && currentItem.originalText);
 
                     focusContainer.innerHTML = `
-                        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border-2 border-indigo-500/80 relative overflow-hidden">
-                            <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">
-                                    <span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
+                        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-sm border-2 border-indigo-500/80 relative overflow-hidden">
+                            <div class="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold">
+                                    <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
                                     STEP ${currentIndex + 1} / ${list.items.length}
                                 </span>
-                                <div class="flex items-center gap-1.5">
+                                <div class="flex items-center gap-1.5 flex-wrap">
                                     ${hasAiRevert ? `
-                                        <button type="button" onclick="revertAiGroup('${currentItem.aiGroupId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition">
+                                        <button type="button" onclick="revertAiGroup('${currentItem.aiGroupId}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-xs font-semibold transition">
                                             <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
                                             <span>細分化をもとに戻す</span>
                                         </button>
                                     ` : ""}
-                                    <button type="button" onclick="openReconsiderModal('${currentItem.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+                                    <button type="button" onclick="openReconsiderModal('${currentItem.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition">
                                         <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                                         <span>AIで再考</span>
                                     </button>
@@ -1096,25 +1167,25 @@ function doPost(e) {
                             </div>
 
                             ${hasAiRevert ? `
-                                <div class="mb-3 px-3 py-1.5 rounded-xl bg-sky-50/80 border border-sky-200/70 text-[11px] text-sky-800 flex items-center justify-between gap-2">
-                                    <span class="truncate">AI細分化中（元の項目: <strong>${escapeHtml(currentItem.originalText)}</strong>）</span>
+                                <div class="mb-3 px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/25 text-xs text-sky-800 dark:text-sky-300 break-words">
+                                    AI細分化中（元の項目: <strong>${escapeHtml(currentItem.originalText)}</strong>）
                                 </div>
                             ` : ""}
 
-                            <div class="bg-slate-50 rounded-2xl p-3.5 mb-3 border border-slate-200/70">
-                                <div class="text-[11px] font-bold tracking-wider text-slate-400 uppercase mb-0.5">IF（きっかけ）</div>
-                                <div class="text-sm sm:text-base font-medium text-slate-700">${escapeHtml(ifTrigger)}</div>
+                            <div class="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-3.5 sm:p-4 mb-3 border border-slate-200/70 dark:border-slate-700/80">
+                                <div class="text-[11px] font-bold tracking-wider text-slate-400 uppercase mb-1">IF（きっかけ）</div>
+                                <div class="text-sm sm:text-base font-medium text-slate-800 dark:text-slate-200 leading-relaxed break-words">${escapeHtml(ifTrigger)}</div>
                             </div>
 
-                            <div class="flex justify-center -my-1.5 relative z-10">
-                                <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-2xs">
+                            <div class="flex justify-center -my-2 relative z-10">
+                                <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-xs">
                                     <i data-lucide="arrow-down" class="w-4 h-4"></i>
                                 </div>
                             </div>
 
-                            <div class="bg-indigo-50/70 rounded-2xl p-4 mt-1.5 mb-5 border border-indigo-100">
-                                <div class="text-[11px] font-bold tracking-wider text-indigo-600 uppercase mb-1">THEN（いまやること）</div>
-                                <div class="text-lg sm:text-xl font-bold text-slate-900">${escapeHtml(currentItem.text)}</div>
+                            <div class="bg-indigo-500/10 rounded-2xl p-4 sm:p-5 mt-1 mb-5 border border-indigo-500/30">
+                                <div class="text-[11px] font-bold tracking-wider text-indigo-600 dark:text-indigo-400 uppercase mb-1">THEN（いまやること）</div>
+                                <div class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug break-words">${escapeHtml(currentItem.text)}</div>
                             </div>
 
                             <button onclick="toggleItemCheck('${currentItem.id}')" class="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-base shadow-xs transition flex items-center justify-center gap-2">
@@ -1133,14 +1204,13 @@ function doPost(e) {
                 }
             }
 
-            // リスト項目の描画（連続する同一 aiGroupId は水色コンテナでグループ化し、ヘッダーに「細分化をもとに戻す」ボタンを表示）
+            // リスト項目の描画（連続する同一 aiGroupId はグループ枠でまとめ、ヘッダーに「細分化をもとに戻す」ボタンを表示）
             let i = 0;
             while (i < list.items.length) {
                 const item = list.items[i];
                 const groupId = item.aiGroupId;
 
                 if (groupId && item.originalText) {
-                    // 連続する同じ aiGroupId の範囲を特定
                     let j = i;
                     while (j < list.items.length && list.items[j].aiGroupId === groupId) {
                         j++;
@@ -1149,17 +1219,17 @@ function doPost(e) {
 
                     if (groupCount >= 2) {
                         const groupWrapper = document.createElement("div");
-                        groupWrapper.className = "rounded-2xl bg-sky-50/70 border border-sky-200/90 p-2 sm:p-2.5 space-y-2";
+                        groupWrapper.className = "rounded-2xl bg-sky-500/10 border border-sky-500/30 p-2.5 sm:p-3 space-y-2.5";
 
                         const groupHeader = document.createElement("div");
-                        groupHeader.className = "flex items-center justify-between gap-2 px-1.5 pt-0.5";
+                        groupHeader.className = "flex items-center justify-between gap-2 px-1 flex-wrap";
                         groupHeader.innerHTML = `
-                            <div class="flex items-center gap-1.5 min-w-0 text-[11px] text-sky-800">
-                                <i data-lucide="git-branch" class="w-3.5 h-3.5 text-sky-600 shrink-0"></i>
-                                <span class="truncate">AI細分化: <strong class="font-semibold">${escapeHtml(item.originalText)}</strong></span>
+                            <div class="flex items-center gap-1.5 min-w-0 text-xs text-sky-800 dark:text-sky-300">
+                                <i data-lucide="git-branch" class="w-3.5 h-3.5 text-sky-500 shrink-0"></i>
+                                <span class="break-words">AI細分化: <strong class="font-semibold">${escapeHtml(item.originalText)}</strong></span>
                             </div>
-                            <button type="button" onclick="revertAiGroup('${groupId}')" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-200/90 text-[11px] font-semibold shadow-2xs transition">
-                                <i data-lucide="undo-2" class="w-3 h-3"></i>
+                            <button type="button" onclick="revertAiGroup('${groupId}')" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-500/40 text-xs font-semibold shadow-2xs transition">
+                                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
                                 <span>細分化をもとに戻す</span>
                             </button>
                         `;
@@ -1176,7 +1246,6 @@ function doPost(e) {
                     }
                 }
 
-                // 通常の単一項目（または1項目に書き換えられた項目）
                 const card = createItemCardElement(list, item, i, currentIndex, false);
                 itemsContainer.appendChild(card);
                 i++;
@@ -1196,7 +1265,7 @@ function doPost(e) {
             const onPointerMove = (moveEvent) => {
                 const dy = moveEvent.clientY - startY;
                 if (Math.abs(dy) > 4) hasMoved = true;
-                card.style.transform = `translateY(${dy}px) scale(1.02)`;
+                card.style.transform = `translateY(${dy}px) scale(1.015)`;
 
                 const allCards = Array.from(container.querySelectorAll(".routine-item-card"));
                 const cardRect = card.getBoundingClientRect();
@@ -1535,9 +1604,9 @@ function doPost(e) {
             const activeKey = String(appState.apiKey || ENV_API_KEY || "").trim();
             if (!activeKey) {
                 errorBox.innerHTML = `
-                    <div class="space-y-2">
+                    <div class="space-y-2.5">
                         <p>APIキーが未設定です。右上の歯車アイコンからGemini APIキーを設定してください。</p>
-                        <button type="button" onclick="closeModal('aiModal'); openSettingsModal();" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">
+                        <button type="button" onclick="closeModal('aiModal'); openSettingsModal();" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">
                             設定画面を開いてAPIキーを入力する
                         </button>
                     </div>
@@ -1595,10 +1664,10 @@ function doPost(e) {
             if (!lastAiSuggestion || !Array.isArray(lastAiSuggestion.stepItems)) return;
 
             previewList.innerHTML = lastAiSuggestion.stepItems.map((item, idx) => `
-                <div class="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200/80">
-                    <input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleAiStepSelect(${idx}, this.checked)" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 shrink-0 cursor-pointer">
-                    <span class="text-xs font-bold text-indigo-600 shrink-0">${idx + 1}.</span>
-                    <input type="text" value="${escapeHtml(item.text)}" oninput="updateAiStepText(${idx}, this.value)" class="flex-1 min-w-0 text-xs sm:text-sm text-slate-800 bg-transparent border-b border-transparent focus:border-indigo-400 focus:outline-none py-0.5">
+                <div class="flex items-center gap-2.5 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+                    <input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleAiStepSelect(${idx}, this.checked)" class="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 shrink-0 cursor-pointer">
+                    <span class="text-xs font-bold text-indigo-500 shrink-0">${idx + 1}.</span>
+                    <input type="text" value="${escapeHtml(item.text)}" oninput="updateAiStepText(${idx}, this.value)" class="flex-1 min-w-0 text-base text-slate-800 dark:text-slate-100 bg-transparent border-b border-transparent focus:border-indigo-400 focus:outline-none py-0.5">
                 </div>
             `).join("");
         }
@@ -1679,9 +1748,9 @@ function doPost(e) {
             const chips = document.querySelectorAll(".reconsider-chip");
             chips.forEach((chip, idx) => {
                 if (idx === 0) {
-                    chip.className = "reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 transition";
+                    chip.className = "reconsider-chip px-3 py-2 rounded-xl text-xs font-medium bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 transition text-left";
                 } else {
-                    chip.className = "reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200/70 transition";
+                    chip.className = "reconsider-chip px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-700 transition text-left";
                 }
             });
 
@@ -1691,9 +1760,9 @@ function doPost(e) {
         function selectReconsiderPreset(btnEl, presetText) {
             selectedReconsiderPreset = presetText;
             document.querySelectorAll(".reconsider-chip").forEach(chip => {
-                chip.className = "reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200/70 transition";
+                chip.className = "reconsider-chip px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-700 transition text-left";
             });
-            btnEl.className = "reconsider-chip px-3 py-1.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 transition";
+            btnEl.className = "reconsider-chip px-3 py-2 rounded-xl text-xs font-medium bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 transition text-left";
         }
 
         async function generateReconsiderOptions() {
@@ -1716,9 +1785,9 @@ function doPost(e) {
             const activeKey = String(appState.apiKey || ENV_API_KEY || "").trim();
             if (!activeKey) {
                 errorBox.innerHTML = `
-                    <div class="space-y-2">
+                    <div class="space-y-2.5">
                         <p>APIキーが未設定です。右上の歯車アイコンからGemini APIキーを設定してください。</p>
-                        <button type="button" onclick="closeModal('reconsiderModal'); openSettingsModal();" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">
+                        <button type="button" onclick="closeModal('reconsiderModal'); openSettingsModal();" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">
                             設定画面を開いてAPIキーを入力する
                         </button>
                     </div>
@@ -1785,18 +1854,18 @@ function doPost(e) {
 
             const microContainer = document.getElementById("reconsiderMicroStepsList");
             microContainer.innerHTML = lastReconsiderResult.microStepItems.map((stepObj, idx) => `
-                <div class="flex items-center gap-2 bg-white p-2 rounded-xl border border-sky-200/70">
-                    <input type="checkbox" ${stepObj.selected ? "checked" : ""} onchange="toggleReconsiderMicroSelect(${idx}, this.checked)" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 shrink-0 cursor-pointer">
-                    <span class="text-xs font-bold text-sky-600 shrink-0">${idx + 1}.</span>
-                    <input type="text" id="reconsider-micro-${idx}" value="${escapeHtml(stepObj.text)}" oninput="updateReconsiderMicroText(${idx}, this.value)" class="flex-1 min-w-0 text-xs sm:text-sm text-slate-800 bg-transparent focus:outline-none">
+                <div class="flex items-center gap-2.5 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-sky-500/30">
+                    <input type="checkbox" ${stepObj.selected ? "checked" : ""} onchange="toggleReconsiderMicroSelect(${idx}, this.checked)" class="w-5 h-5 rounded text-sky-600 focus:ring-sky-500 shrink-0 cursor-pointer">
+                    <span class="text-xs font-bold text-sky-500 shrink-0">${idx + 1}.</span>
+                    <input type="text" id="reconsider-micro-${idx}" value="${escapeHtml(stepObj.text)}" oninput="updateReconsiderMicroText(${idx}, this.value)" class="flex-1 min-w-0 text-base text-slate-800 dark:text-slate-100 bg-transparent focus:outline-none">
                 </div>
             `).join("");
 
             const altContainer = document.getElementById("reconsiderAlternativesList");
             altContainer.innerHTML = lastReconsiderResult.alternatives.map((text, idx) => `
-                <div class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
-                    <input type="text" id="reconsider-alt-${idx}" value="${escapeHtml(text)}" class="flex-1 min-w-0 text-xs sm:text-sm font-medium text-slate-800 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-400">
-                    <button type="button" onclick="applyReconsiderAlternative(${idx})" class="shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+                    <input type="text" id="reconsider-alt-${idx}" value="${escapeHtml(text)}" class="flex-1 min-w-0 text-base font-medium text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:border-indigo-400">
+                    <button type="button" onclick="applyReconsiderAlternative(${idx})" class="shrink-0 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition">
                         置き換える
                     </button>
                 </div>
